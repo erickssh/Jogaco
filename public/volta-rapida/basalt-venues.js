@@ -1,7 +1,7 @@
 // Art direction for Basalt Coast. All coordinates are in the map's orientation:
 // rotating the road must not rotate the sun, a roof or a photographer's face.
 const coastVenueAtlas=new Image();
-if(basalt)coastVenueAtlas.src='./basalto-instalacoes.webp?v=1';
+if(basalt)coastVenueAtlas.src='./basalto-instalacoes.webp?v=2';
 
 const coastVenueFrames={
   quay:[4,4,1765,357], amphitheatre:[4,369,902,485], workshop:[914,369,610,401],
@@ -43,7 +43,7 @@ function prepareCoastSiteArt(){
   for(const parts of Object.values(coastSites)){
     for(const p of parts){
       const [sx,sy,sw,sh]=coastVenueFrames[p.art];
-      const density=Math.min(3.3,sw/p.w),ink=.9;
+      const density=Math.min(3.3,sw/p.w);
       const sprite=document.createElement('canvas');
       sprite.width=Math.ceil((p.w+4)*density);sprite.height=Math.ceil((p.h+4)*density);
       const brush=sprite.getContext('2d');
@@ -53,10 +53,6 @@ function prepareCoastSiteArt(){
       const m=mask.getContext('2d',{willReadFrequently:true});
       m.drawImage(coastVenueAtlas,sx,sy,sw,sh,0,0,sw,sh);
       const pixels=m.getImageData(0,0,sw,sh).data;
-      m.globalCompositeOperation='source-in';m.fillStyle='#374346';m.fillRect(0,0,sw,sh);
-      for(let i=0;i<8;i++){
-        const a=i*Math.PI/4;brush.drawImage(mask,ink*Math.cos(a),ink*Math.sin(a),p.w,p.h);
-      }
       brush.drawImage(coastVenueAtlas,sx,sy,sw,sh,0,0,p.w,p.h);
 
       const cast=coastVenueCast(p,pixels,sw,sh);

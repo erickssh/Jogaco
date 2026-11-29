@@ -66,7 +66,7 @@ function paintTrackBarriers(ctx){
       shade.lineWidth=trackWallWidth;
       shade.stroke(wall);
     });
-    ctx.strokeStyle='#424941';
+    ctx.strokeStyle='#83877b';
     ctx.lineWidth=trackWallWidth;
     ctx.stroke(wall);
     ctx.strokeStyle='#a6aaa0';

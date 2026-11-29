@@ -580,7 +580,7 @@ export function Racer({ invite, standalone, initialCircuit }: { invite: string; 
       }}
       onContextMenu={event=>{if (event.target instanceof HTMLImageElement) event.preventDefault();}}>
     <iframe ref={iframe} className={styles.game} title={t(circuit.nameKey)}
-      src={`/volta-rapida/index.html?menu=1&circuit=${circuit.id}&v=103`} allow="autoplay; fullscreen"
+      src={`/volta-rapida/index.html?menu=1&circuit=${circuit.id}&v=104`} allow="autoplay; fullscreen"
       data-visible={raceVisible} inert={!raceVisible} />
     <div hidden={!showMenu}>
       <Menu circuitId={circuit.id} circuitReady={bootReady} selectCircuit={selectCircuit} screen={screen} shown={showMenu} navigate={navigate} invite={invite} onlineAvailable={onlineEnabled}

@@ -34,7 +34,7 @@ for(const [row,sheet] of plantSheets.entries()){
 const canyonImages = serpentina ? [...Object.entries(canyonArt),['arvores-cartoon',canyonTreeAtlas],
   ['crags-hd',canyonArt.geology.detail],['boulders-hd',canyonArt.stones.detail]].map(([name,sheet])=>{
   sheet.image=new Image();
-  sheet.image.src='./serpentina-'+name+'.webp?v=4';
+  sheet.image.src='./serpentina-'+name+'.webp?v=5';
   return sheet.image;
 }) : [];
 
@@ -49,17 +49,8 @@ function canyonStamp(ctx,sheet,index,x,y,width,height,anchorX=.5,anchorY=.5,imag
   const [sw,sh]=sheet.frames[index];
   const inset=sheet.pad??2;
   const sx=(index%sheet.cols)*sheet.tile+inset,sy=Math.floor(index/sheet.cols)*sheet.tile+inset;
-  if(image===sheet.image && sheet.ink){
-    // Ink is measured on the map, independent of the resolution of the atlas.
-    // The illustration supplies most of the edge on the larger objects.
-    const rim=width<64?1.25:width<125?.85:.48;
-    for(const [dx,dy] of canyonRimDirections){
-      ctx.drawImage(sheet.ink,sx,sy,sw,sh,left+dx*rim,top+dy*rim,width,height);
-    }
-  }
   ctx.drawImage(image,sx,sy,sw,sh,left,top,width,height);
 }
-const canyonRimDirections=[[0,-1],[1,0],[0,1],[-1,0]];
 
 function readCactusContours(ink,sheet){
   const contours={};
@@ -121,14 +112,6 @@ function prepareCanyonShadowMasks(){
       }
       base.putImageData(contact,0,0);sheet.feet=feet;
     }
-    if(plantSheets.includes(sheet) || sheet===canyonArt.geology || sheet===canyonArt.stones){
-      const rim=document.createElement('canvas');rim.width=mask.width;rim.height=mask.height;
-      const pen=rim.getContext('2d');pen.drawImage(mask,0,0);pen.globalCompositeOperation='source-in';
-      const vegetation=plantSheets.includes(sheet);
-      pen.fillStyle=vegetation?'#525536':'#795445';pen.fillRect(0,0,rim.width,rim.height);
-      if(vegetation){pen.fillStyle='#735334';pen.fillRect(0,3*sheet.tile,sheet.tile,sheet.tile);}
-      sheet.ink=rim;
-    }
   }
 }
 
@@ -137,7 +120,6 @@ function releaseCanyonShadowMasks(){
     if(!sheet.shadow)continue;
     sheet.shadow.width=1;
     delete sheet.shadow;
-    if(sheet.ink){sheet.ink.width=1;delete sheet.ink;}
     if(sheet.feet){sheet.feet.width=1;delete sheet.feet;}
     delete sheet.cactusEdges;
   }

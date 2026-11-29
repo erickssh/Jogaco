@@ -54,7 +54,12 @@ function gpGeometry(site){
       if(dx>=-.001)continue;
       const dy=s*(b[0]-a[0])+c*(b[1]-a[1]);
       const shade=Array.isArray(wall)?wall[dy<0?1:0]:wall;
-      side([[...a,low],[...b,low],[...b,top],[...a,top]],shade,ink,Math.min(1.05,d*.085));
+      const face=[[...a,low],[...b,low],[...b,top],[...a,top]];
+      const weight=Math.min(.85,d*.085);
+      if(low===0){
+        side(face,shade,null);
+        line([face[1],face[2],face[3],face[0]],ink,weight);
+      }else side(face,shade,ink,weight);
     }
     deck(x,y,w,d,top,roof,ink,corner,Math.min(1.05,d*.085));
   }
@@ -245,7 +250,7 @@ function gpCompileSite(s){
 }
 // Hand-painted faces were registered in the same world projection as these shadow volumes.
 const gpVenueSheet=new Image();
-if(grandPrix)gpVenueSheet.src='./gp-autodromo.webp?v=2';
+if(grandPrix)gpVenueSheet.src='./gp-autodromo.webp?v=3';
 const gpPaintedFrames={
   pits:{source:[4,4,1407,1012],dest:[-188,-200,375,372]},
   broadcast:{source:[4,1139,1269,1022],dest:[-45,-38,90,65]},

@@ -1,6 +1,6 @@
 // Contraponto race campus. Distances are fractions of the selected centreline.
 const gpParkTrees=new Image();
-if(grandPrix)gpParkTrees.src='./gp-arboreto-cartoon.webp';
+if(grandPrix)gpParkTrees.src='./gp-arboreto-cartoon.webp?v=2';
 const gpTreeBoxes=[[5,5,602,549,.238,.965],[647,5,619,516,.29,.963],[1289,5,534,643,.49,.968],[1931,5,386,656,.43,.965],[5,671,597,572,.421,.945],[647,671,623,573,.46,.93],[1289,671,611,603,.48,.965],[1931,671,599,620,.404,.958],[5,1337,592,555,.46,.893],[647,1337,610,491,.458,.948],[1289,1337,576,591,.467,.948],[1931,1337,632,583,.478,.947]];
 const gpSites=[];
 function gpLocal(site,x,y){
@@ -103,7 +103,7 @@ function gpApron(ctx,site){
   }
   ctx.rotate(site.angle);
   if(site.kind!=='sponsor'){
-    gpBox(ctx,-w/2-9,-d/2-8,w+18,d+26,8,'#697978','#788786');
+    gpBox(ctx,-w/2-9,-d/2-8,w+18,d+26,8,'#798580');
     gpBox(ctx,-w/2-6,-d/2-5,w+12,d+19,5,'#a5aca2');
     if(site.kind==='pits'){
       for(let i=0;i<6;i++){
@@ -162,7 +162,7 @@ function gpGround(ctx){
 }
 function gpStandBase(c,s){
   const w=s.width,d=s.depth,main=s.kind==='finish',rows=main?4:3;
-  gpBox(c,-w*.5,-d*.50,w,d,main?8:20,'#344d56','#263c46');
+  gpBox(c,-w*.5,-d*.50,w,d,main?8:20,'#62757a');
   gpBox(c,-w*.485,-d*.47,w*.97,d*.91,main?6:16,'#c5d0ca');
   for(let j=0;j<rows;j++){
     const y=-d*.28+j*d*.65/(rows-1);

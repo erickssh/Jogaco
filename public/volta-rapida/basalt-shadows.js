@@ -47,9 +47,68 @@ function coastProjectedTop(brush,silhouette,root,reach,lateral){
   brush.transform(lateral,0,-reach*SUN_SHADOW.x,-reach*SUN_SHADOW.y,0,0);
   brush.drawImage(silhouette,-w*root[0],-h*root[1]);brush.restore();
 }
-const perchFoot=[[.013,.91,.09],[.087,.79,.16],[.26,.72,.26],[.59,.72,.46],
-  [.77,.79,.50],[.84,.87,.30],[.835,.936,.29],[.67,.953,.4],
-  [.47,.981,.34],[.30,.969,.22],[.17,.976,.14],[.056,.951,.10]];
+// Ground-plane surveys of the four formations. A cap can overhang its shaft;
+// its projected position and width are independent of the dirt at its foot.
+const coastRockFormations=new Set([10,13,14,19]);
+function coastRockMass(c,w,h,u,v,rx,ry,height,lean=0,capScale=.9){
+  const corners=[[-1,-.28],[-.73,-.83],[.19,-1],[.86,-.58],[1,.20],[.68,.85],[-.25,1],[-.91,.62]];
+  const base=corners.map(([x,y])=>[(u+rx*x)*w,(v+ry*y)*h]);
+  const cap=corners.map(([x,y])=>[(u+lean+capScale*rx*x)*w+height*h*SUN_SHADOW.x,
+    (v+capScale*ry*y)*h+height*h*SUN_SHADOW.y]);
+  // Opaque faces are merged in the mask; the opacity is applied once when
+  // drawing the finished shadow. No cracks or darker seams between pillars.
+  function face(points){
+    c.beginPath();c.moveTo(...points[0]);for(const p of points.slice(1))c.lineTo(...p);c.closePath();c.fill();
+  }
+  face(base);face(cap);
+  for(let j=0;j<base.length;j++){const k=(j+1)%base.length;face([base[j],base[k],cap[k],cap[j]]);}
+}
+function coastFormationShadow(c,sprite,index){
+  const {width:w,height:h}=sprite.im;
+  const mass=(...args)=>coastRockMass(c,w,h,...args);
+  if(index===14){
+    // The diagonal wall has a rising ground line in the illustration.
+    // Its tall shafts end behind a separate apron of loose stones.
+    for(const [u,z] of [[.045,.13],[.095,.20],[.16,.24],[.225,.28],[.29,.30],[.36,.29],
+      [.43,.31],[.495,.38],[.55,.31],[.62,.34],[.69,.33],[.75,.35],[.82,.37],[.88,.39],[.945,.39]]){
+      mass(u,.978-.623*u,.05,.032,z,.009);
+    }
+  }else if(index===19){
+    // Individual hexagonal columns: tall rear centre, two side banks and the low front pair.
+    for(const shaft of [[.18,.755,.174,.071,.37],[.518,.619,.165,.087,.58],[.835,.685,.16,.081,.38],
+      [.745,.782,.119,.063,.35],[.383,.849,.168,.078,.30],[.603,.918,.191,.077,.24]])mass(...shaft);
+  }else if(index===10){
+    // Stepped terraces with a high back and small, low stones along the front.
+    for(const shelf of [[.37,.55,.178,.082,.48],[.48,.46,.129,.056,.46],[.63,.51,.118,.061,.38],
+      [.48,.674,.234,.083,.34],[.72,.646,.15,.083,.32],[.901,.749,.086,.079,.30],
+      [.34,.838,.231,.089,.22],[.155,.863,.084,.055,.16],[.104,.775,.068,.06,.17],
+      [.714,.906,.114,.067,.12],[.531,.95,.113,.047,.085],[.27,.9,.105,.04,.10]])mass(...shelf);
+  }else{
+    // The bird stands on a projecting cap. Neither it nor the lip of the cap
+    // is a ground contact. The buttresses end well below the perch.
+    for(const shaft of [[.10,.915,.085,.052,.12],[.22,.883,.12,.068,.28],[.28,.846,.10,.067,.39],
+      [.37,.833,.111,.063,.47],[.452,.810,.115,.064,.56],[.58,.868,.14,.074,.61,.095,1.43],
+      [.68,.908,.137,.066,.20],[.454,.934,.118,.048,.17],[.26,.950,.133,.043,.09]])mass(...shaft);
+    const x=.70*w+.62*h*SUN_SHADOW.x,y=.87*h+.62*h*SUN_SHADOW.y;
+    c.beginPath();c.ellipse(x,y,w*.13,h*.022,-.14,0,Math.PI*2);c.fill();
+  }
+  // Each foreground stone, including separate rubble along the wall, casts a
+  // short sweep from its own lower edge. High overhangs stay clear of this pass.
+  const sole=document.createElement('canvas');sole.width=w;sole.height=h;
+  const brush=sole.getContext('2d');
+  const rear=index===14?[.90,.26]:index===13?[.84,.84]:index===19?[.64,.64]:[.60,.60];
+  brush.beginPath();brush.moveTo(0,h*rear[0]);brush.lineTo(w,h*rear[1]);
+  brush.lineTo(w,h);brush.lineTo(0,h);brush.closePath();brush.clip();
+  brush.drawImage(sprite.shadow,0,0);
+  const length=h*(index===14?.026:.055);
+  // Sweep the filled contact patch, including recesses and separated feet.
+  // Sampling only a single bottom pixel per column leaves diagonal pinstripes.
+  const steps=Math.ceil(length);
+  for(let i=0;i<=steps;i++){
+    const displacement=i*length/steps;
+    c.drawImage(sole,displacement*SUN_SHADOW.x,displacement*SUN_SHADOW.y);
+  }
+}
 const archFeet=[
   [[.009,.839],[.069,.693],[.24,.697],[.35,.755],[.416,.873],[.324,.90],[.19,.984],[.07,.969],[.022,.933]],
   [[.591,.741],[.695,.64],[.875,.624],[.964,.69],[.994,.797],[.938,.919],[.84,.981],[.713,.964],[.695,.873],[.592,.795]]
@@ -62,11 +121,8 @@ function coastPropCast(sprite,index){
     const root=coastTreeRoot(index);
     coastProjectedTop(c,sprite.shadow,root,.43,.83);
     c.beginPath();c.ellipse(w*root[0],h*root[1],w*.066,h*.023,.08,0,Math.PI*2);c.fill();
-  }else if(index===13){
-    // Nothing springs from the underside of the overhang. Its top and the
-    // bird land beyond the base, low on the ground plane.
-    c.fill(coastFoot(w,h,perchFoot,0));
-    coastProjectedTop(c,sprite.shadow,[.43,.936],.50,.85);
+  }else if(coastRockFormations.has(index)){
+    coastFormationShadow(c,sprite,index);
   }else if(index===2){
     for(const foot of archFeet)c.fill(coastFoot(w,h,foot,.20));
     coastProjectedTop(c,sprite.shadow,[.52,.87],.46,.90);

@@ -1,9 +1,9 @@
 // Coastal cutouts use separate atlases for rocks, landmarks and trees. Terrain, stone relief and the bridge deck are
 // baked during loading. Only surf, driver silhouettes and race actors animate.
 const coastArt=new Image(),coastCliffs=new Image(),coastTrees=new Image();
-if(basalt)coastTrees.src='./basalto-arvores-cartoon.webp';
-if(basalt)coastCliffs.src='./basalto-falesias.webp?v=1';
-if(basalt)coastArt.src='./basalto-costa.webp?v=1';
+if(basalt)coastTrees.src='./basalto-arvores-cartoon.webp?v=2';
+if(basalt)coastCliffs.src='./basalto-falesias.webp?v=2';
+if(basalt)coastArt.src='./basalto-costa.webp?v=2';
 const coastFrames=[[291,356],[356,259],[356,308],[356,244],[351,356],[356,290],
   [356,253],[356,297],[180,356],[356,328],[349,356],[356,272],[356,287],[222,356],[356,346],[356,224],[356,298],[356,330],[356,208],[334,356]];
 // Source size and measured trunk contact within each packed 300px tile.
@@ -17,16 +17,16 @@ function coastTreeRoot(index){
   return coastTreeFrames[index-firstCoastTree].slice(2);
 }
 // Painted at higher resolution than the compact masks used for terrain shadows.
-const coastalTreeDraws=[];
+const coastForeground=[];
 function coastTreeSource(index){
   const slot=index===4?0:index===16?1:index-firstCoastTree+2;
   const [w,h]=coastFrames[index];
   return [slot%6*464+3,Math.floor(slot/6)*464+3,Math.round(w*1.25),Math.round(h*1.25)];
 }
-function paintCoastTrees(ctx,left,top,width,height){
-  for(const t of coastalTreeDraws){
+function paintCoastForeground(ctx,left,top,width,height){
+  for(const t of coastForeground){
     if(t.x+t.w<left || t.x>left+width || t.y+t.h<top || t.y>top+height)continue;
-    ctx.drawImage(coastTrees,...t.source,t.x,t.y,t.w,t.h);
+    ctx.drawImage(t.image,...t.source,t.x,t.y,t.w,t.h);
   }
 }
 const coastIndex=new Map(),coastSprites=new Map(),coastGhosts=new Map();
@@ -110,20 +110,7 @@ function coastalSprite(index){
   const shadow=document.createElement('canvas');shadow.width=w;shadow.height=h;
   const pen=shadow.getContext('2d');pen.drawImage(im,0,0);pen.globalCompositeOperation='source-in';
   pen.fillStyle='#273b42';pen.fillRect(0,0,w,h);
-  if(isCoastTree(index)){
-    const sprite={im,shadow};coastSprites.set(index,sprite);return sprite;
-  }
-  // Build a solid alpha mask once. Feather only the outside edge of the
-  // visible artwork; almost-transparent atlas fringes must not grow an outline.
-  const rim=document.createElement('canvas');rim.width=w;rim.height=h;
-  const rimCtx=rim.getContext('2d'),rgba=ink.getImageData(0,0,w,h);
-  const color=[5,11,15].includes(index)?[49,67,53]:index===8||index===9?[81,63,50]:[54,59,65];
-  for(let i=0;i<rgba.data.length;i+=4){
-    const a=rgba.data[i+3];rgba.data[i]=color[0];rgba.data[i+1]=color[1];rgba.data[i+2]=color[2];
-    rgba.data[i+3]=Math.min(255,Math.max(0,(a-36)*1.5));
-  }
-  rimCtx.putImageData(rgba,0,0);
-  const sprite={im,shadow,rim};coastSprites.set(index,sprite);return sprite;
+  const sprite={im,shadow};coastSprites.set(index,sprite);return sprite;
 }
 function coastDressing(){
   const props=[],bins=new Map(),rng=coastRandom();
@@ -227,15 +214,7 @@ function settleCoastalProps(props){
   return fixed.sort((a,b)=>a.y-b.y);
 }
 function inkCoastProp(ctx,p){
-  const {im,rim}=coastalSprite(p.index),x=p.x-p.w/2,y=p.y-p.h;
-  // Ink is measured in map units so a small shrub stays legible and a
-  // tall column keeps a fine edge. The painted facets retain their detail.
-  const radius=1.12+.072*Math.sqrt(p.w),diagonal=radius/Math.SQRT2;
-  for(const [u,v] of [[radius,0],[-radius,0],[0,radius],[0,-radius],
-     [diagonal,diagonal],[diagonal,-diagonal],[-diagonal,diagonal],[-diagonal,-diagonal]]){
-    ctx.drawImage(rim,x+u,y+v,p.w,p.h);
-  }
-  ctx.drawImage(im,x,y,p.w,p.h);
+  ctx.drawImage(coastalSprite(p.index).im,p.x-p.w/2,p.y-p.h,p.w,p.h);
 }
 function coastCast(ctx,{index,x,y,w,h}){
   const sprite=coastalSprite(index);
@@ -255,11 +234,17 @@ async function prepareCoast(ctx){
   ctx.restore();
   await new Promise(r=>setTimeout(r,0));
   coastIndex.clear();
-  coastalTreeDraws.length=0;
+  coastForeground.length=0;
   for(const p of land){
     const {index,x,y,w,h}=p;
-    if(isCoastTree(index))coastalTreeDraws.push({index,x:x-w/2,y:y-h,w,h,source:coastTreeSource(index)});
-    else inkCoastProp(ctx,p);
+    if(isCoastTree(index)){
+      coastForeground.push({image:coastTrees,source:coastTreeSource(index),x:x-w/2,y:y-h,w,h});
+    }else if(coastRockFormations.has(index)){
+      // These silhouettes carry a subpixel line at racing zoom. Sample the
+      // original cutout just once instead of magnifying a baked terrain pixel.
+      const image=coastalSprite(index).im;
+      coastForeground.push({image,source:[0,0,image.width,image.height],x:x-w/2,y:y-h,w,h});
+    }else inkCoastProp(ctx,p);
     if([5,7,11,15,18].includes(index))continue;
     if(isCoastTree(index)){
       const [u,v]=coastTreeRoot(index);

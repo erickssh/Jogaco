@@ -16,6 +16,8 @@ Cada circuito tem um conjunto próprio de instalações e decorações. Desenhe 
 
 Revise o contato da sombra no primeiro apoio visível de cada peça, incluindo bordas arredondadas e pés separados. Projete partes elevadas apenas sobre o plano que recebe a sombra. Confira também o contorno iluminado de objetos na água e a diversidade de silhuetas das árvores na escala da corrida.
 
+Na junção com o terreno, leve a cor do material até a borda dos troncos, pilares, rochas e construções. Reserve o traço fino para as bordas expostas e confira a espessura no zoom da corrida. Ao preparar uma ilustração, marque os apoios na imagem e a altura de cada massa que projeta sombra. Revise o objeto isolado sobre fundo claro e depois na pista, principalmente o apoio mais à esquerda, pedras separadas e saliências elevadas. O exportador de recortes em `scripts/finish-scenery-cutouts.cjs` trabalha sobre o original em resolução nativa antes da publicação.
+
 Use uma câmera paralela fixa para o cenário de todos os circuitos. Com a luz na direção das 10h30 de um mostrador, as sombras partem dos apoios visíveis e seguem a diagonal inferior direita da tela. Gire a planta das construções e mantenha as verticais e a face visível coerentes em todo o circuito. Confira os assets no jogo em Full HD. Nas árvores, varie as silhuetas das copas e suavize o contorno na junção entre tronco e solo. Patrocínios fictícios devem ter nome, ramo e símbolo legível na escala da corrida.
 
 ## Overdrive: idiomas

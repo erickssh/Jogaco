@@ -235,24 +235,24 @@ button:focus-visible{outline:2px solid var(--rust);outline-offset:3px}
 <script src="./basalt-course.js?v=1"></script>
 <script src="./gp-course.js?v=2"></script>
 <script src="./circuit.js?v=85"></script>
-<script src="./visual.js?v=88"></script>
+<script src="./visual.js?v=89"></script>
 <script src="./car-art.js?v=82"></script>
-<script src="./serpentina.js?v=11"></script>
+<script src="./serpentina.js?v=12"></script>
 <script src="./basalt-surf.js?v=2"></script>
-<script src="./basalt-shadows.js?v=1"></script>
-<script src="./basalt-art.js?v=6"></script>
-<script src="./basalt-venues.js?v=2"></script>
-<script src="./gp-park.js?v=7"></script>
+<script src="./basalt-shadows.js?v=2"></script>
+<script src="./basalt-art.js?v=7"></script>
+<script src="./basalt-venues.js?v=3"></script>
+<script src="./gp-park.js?v=8"></script>
 <script src="./gp-operations.js?v=5"></script>
-<script src="./gp-architecture.js?v=5"></script>
+<script src="./gp-architecture.js?v=6"></script>
 <script src="./facilities.js?v=90"></script>
 <script src="./park.js?v=85"></script>
 <script src="./water.js?v=2"></script>
 <script src="./shadows.js?v=24"></script>
 <script src="./forest.js?v=51"></script>
-<script src="./grass.js?v=23"></script>
+<script src="./grass.js?v=24"></script>
 <script src="./crowd.js?v=29"></script>
-<script src="./terrace.js?v=84"></script>
+<script src="./terrace.js?v=85"></script>
 <script src="./vehicle.js?v=91"></script>
 <script src="./race.js?v=90"></script>
 <script src="./skid-trails.js?v=1"></script>
@@ -435,13 +435,13 @@ function cueRaceCrowds(now){
 }
 
 const gardenArt=new Image(), groundArt=new Image(), undergrowthArt=new Image(), houseArt=new Image();
-if(woods||serpentina)gardenArt.src='./bosque-vila.webp';
+if(woods||serpentina)gardenArt.src='./bosque-vila.webp?v=2';
 const raceArt=new Image();
-if(woods||serpentina)raceArt.src='./apoio-circuito.webp';
+if(woods||serpentina)raceArt.src='./apoio-circuito.webp?v=2';
 if(woods){
-  houseArt.src='./casa-bosque.webp';
+  houseArt.src='./casa-bosque.webp?v=2';
   groundArt.src='./bosque-grama.webp';
-  undergrowthArt.src='./ground-plants.webp';
+  undergrowthArt.src='./ground-plants.webp?v=2';
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const terrain=document.createElement('canvas');
@@ -623,7 +623,7 @@ function draw(now,dt){
   ctx.imageSmoothingQuality='medium';
   ctx.setTransform(scale,0,0,scale,-left*scale,-top*scale);
   skidTrails.draw(ctx,false,left,top,width,height);
-  if(basalt)paintCoastTrees(ctx,left,top,width,height);
+  if(basalt)paintCoastForeground(ctx,left,top,width,height);
   if(grandPrix)paintGpDetail(ctx,left,top,width,height);
   streamMotion?.paint(ctx,now,left,top,width,height,reducedMotion.matches);
   for(const f of raceFacilities){

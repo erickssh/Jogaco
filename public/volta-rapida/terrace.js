@@ -96,8 +96,8 @@ function paintTerraceFan(ctx,stand,row,column,x,y,motion) {
 function drawNorthTerrace(ctx,motion,stand) {
   ctx.save();
 
-  siteRect(ctx,-100,-76,204,123,5,'#8e7957');
-  siteRect(ctx,-104,-80,204,123,5,'#354d43');
+  siteRect(ctx,-104,-80,204,123,5,'#887454');
+  siteRect(ctx,-103,-79,202,117,4,'#475d50');
   siteRect(ctx,-101,-77,198,117,3,'#987445');
 
   for(let row=0;row<3;row++){
@@ -175,8 +175,8 @@ function paintGrandstandShadows(ctx){
 
 function paintFinishDeck(ctx) {
   const {width:w,depth:d,sections,rows}=finishStand;
-  siteRect(ctx,-w/2+5,-d/2+7,w,d,10,'#46553c');
-  siteRect(ctx,-w/2,-d/2,w,d,9,'#334a40');
+  siteRect(ctx,-w/2,-d/2,w,d,9,'#857253');
+  siteRect(ctx,-w/2+1,-d/2+1,w-2,d-6,8,'#475d50');
   siteRect(ctx,-w/2+5,-d/2+5,w-10,d-10,6,'#997749');
   for(let row=0;row<rows;row++){
     const y=-d/2+9+row*32;
