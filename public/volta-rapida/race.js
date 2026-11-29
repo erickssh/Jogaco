@@ -1,11 +1,13 @@
 // Positions are measured from the start line, including the negative distance
 // occupied by the grid. A single centreline serves both bots and standings.
-const raceCourse=basalt?OverdriveCourses.basalto:serpentina?OverdriveCourses.serpentina:OverdriveCourses.bosque;
+const raceCourse=grandPrix?OverdriveCourses.contraponto:basalt?OverdriveCourses.basalto:serpentina?OverdriveCourses.serpentina:OverdriveCourses.bosque;
 const raceLaps=raceCourse.laps;
 const raceLength=raceLaps*TRACK.length;
+// In Contraponto’s linked esses, slower drivers brake earlier for the next apex.
+// These budgets set target entry speeds; all cars still use the shared physics.
 const difficultySettings={
-  facil:{topSpeed:roadCar.topSpeed*.94,corneringBudget:440,braking:250,previewTime:.40,driftTime:.17},
-  medio:{topSpeed:roadCar.topSpeed*.97,corneringBudget:480,braking:275,previewTime:.54,driftTime:.22},
+  facil:{topSpeed:roadCar.topSpeed*.94,corneringBudget:grandPrix?160:440,braking:250,previewTime:.40,driftTime:.17},
+  medio:{topSpeed:roadCar.topSpeed*.97,corneringBudget:grandPrix?185:480,braking:275,previewTime:.54,driftTime:.22},
   dificil:{topSpeed:roadCar.topSpeed,corneringBudget:500,braking:295,previewTime:.66,driftTime:.28}
 };
 const opponentPaint=[
@@ -42,7 +44,7 @@ function recoverVehicle(driver,now){
     driver.recoveryUntil>now || driver.recoveryCooldown>now)return false;
   const point=racePoint(driver.progress,0);
   Object.assign(driver,{x:point.x,y:point.y,a:point.a,lane:0,vx:0,vy:0,spin:0,
-    drifting:false,lastSkid:null,viewOffsetX:0,viewOffsetY:0,viewOffsetAngle:0,
+    drifting:false,handbrakeHeld:false,viewOffsetX:0,viewOffsetY:0,viewOffsetAngle:0,
     recoveryUntil:now+2,recoveryCooldown:now+6,recoveryOverlaps:new Set()});
   return true;
 }
@@ -53,7 +55,7 @@ function gridPosition(slot){
   return {...racePoint(progress,lane),progress,lane,standing:progress,
     checkpoint:0,routeGate:Math.floor(progress/gateSpacing),finishedAt:Infinity,lapStartedAt:0,lastLapTime:null,lapEndedAt:null,
     motionHistory:[{distance:progress,time:0}],gapTo:null,gap:null,
-    vx:0,vy:0,spin:0,drifting:false,lastSkid:null};
+    vx:0,vy:0,spin:0,drifting:false,handbrakeHeld:false};
 }
 
 // Find the nearest centreline point within the current timing sector.
@@ -568,7 +570,7 @@ function isRetired(driver){ return Number.isFinite(driver?.retiredAt); }
 function raceTerminal(driver){ return isRetired(driver) || Number.isFinite(driver.finishedAt); }
 function retireDriver(driver,when=elapsed){
   if(raceTerminal(driver)) return;
-  Object.assign(driver,{retiredAt:when,vx:0,vy:0,spin:0,drifting:false,motorLoad:0,lastSkid:null,gap:null,gapTo:null});
+  Object.assign(driver,{retiredAt:when,vx:0,vy:0,spin:0,drifting:false,motorLoad:0,handbrakeHeld:false,gap:null,gapTo:null});
 }
 function aheadInRace(a,b){
   if(isRetired(a)!==isRetired(b)) return !isRetired(a);

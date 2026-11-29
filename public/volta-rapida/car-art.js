@@ -114,7 +114,37 @@ function paintCarLayers(ctx, art, steeringAngle, shadow) {
   ctx.drawImage(shadow?bodyShadow:body,0,0,pixelsWide,144);
 }
 
-function paintCar(ctx, car) {
+function raceCarOpacity(car,time){
+  if(Number.isFinite(car.finishedAt))return .20;
+  return car.recoveryUntil>time ? .55+.35*Math.cos(time*13) : 1;
+}
+
+// Composite paint, wheels and cast shadow before fading a finisher. Otherwise
+// overlapping transparent parts leave dark wheel and shadow shapes inside the body.
+function paintCarAt(ctx,art,angle,steer){
+  castShadow(ctx,6,shade=>{
+    shade.rotate(angle);paintCarLayers(shade,art,steer,true);
+  },.52);
+  ctx.rotate(angle);
+  paintCarLayers(ctx,art,steer,false);
+}
+
+function finishedCarSprite(art,angle,steer){
+  const density=Math.min(4,Math.max(1,Math.ceil(scale)));
+  const cache=art.finisher??={canvas:document.createElement('canvas')};
+  if(cache.angle===angle && cache.steer===steer && cache.density===density && cache.layers===art.highRes)return cache;
+  cache.size=2*Math.ceil(Math.hypot(art.width,art.length)*.5+12);
+  const pixels=cache.size*density,layer=cache.canvas;
+  if(layer.width!==pixels || layer.height!==pixels)layer.width=layer.height=pixels;
+  const c=layer.getContext('2d');
+  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,pixels,pixels);
+  c.setTransform(density,0,0,density,pixels/2,pixels/2);
+  paintCarAt(c,art,angle,steer);
+  Object.assign(cache,{angle,steer,density,layers:art.highRes});
+  return cache;
+}
+
+function paintCar(ctx, car, time) {
   const art = carArt.get(car.carModel) ?? carArt.get(OverdriveCars.defaultModel);
   if (!art) return;
   // Keep the native artwork available for displays larger than the race sprite.
@@ -124,16 +154,15 @@ function paintCar(ctx, car) {
     }).catch(()=>{});
   }
   const angle = car.a + Math.PI / 2; // The art faces up; physics uses +x as forward.
-  castShadow(ctx,6,shade=>{
-    shade.translate(car.x,car.y);
-    shade.rotate(angle);
-    paintCarLayers(shade,art,car.steeringAngle,true);
-  },.52);
-
   ctx.save();
+  ctx.globalAlpha*=raceCarOpacity(car,time);
   ctx.translate(car.x,car.y);
-  ctx.rotate(angle);
-  paintCarLayers(ctx,art,car.steeringAngle,false);
+  if(Number.isFinite(car.finishedAt)){
+    const ghost=finishedCarSprite(art,angle,car.steeringAngle);
+    ctx.drawImage(ghost.canvas,-ghost.size/2,-ghost.size/2,ghost.size,ghost.size);
+  }else{
+    paintCarAt(ctx,art,angle,car.steeringAngle);
+  }
   ctx.restore();
 }
 

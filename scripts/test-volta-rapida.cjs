@@ -5,13 +5,31 @@ const path=require('node:path');
 const vm=require('node:vm');
 
 const gameRoot=path.join(__dirname,'../public/volta-rapida');
-const source=['course-settings','car-models','basalt-course','circuit','vehicle','race','park'].map(name=>readFileSync(path.join(gameRoot,name+'.js'),'utf8')).join('\n');
+const source=['course-settings','car-models','basalt-course','gp-course','circuit','vehicle','race','park'].map(name=>readFileSync(path.join(gameRoot,name+'.js'),'utf8')).join('\n');
 function loadCircuit(id){
   return vm.runInNewContext(source+
   '\n;({TRACK,crossing,drivingLane,recoverVehicle,makeCircuit,tangentBends,makeCourseRunoff,timingGates,raceLaps,gateCount,gateSpacing,startDistance,trackBarriers,runoffBarriers,gridPosition,racePoint,keepOutsideRails,resolveRailContacts,resolveRaceEnvironment,updateRacePosition,advanceRaceGates,advanceRacers,recordPassage,updateIntervals,carContact,driveCar,roadCar,difficultySettings,createOpponents,opponentControls})',
   {location:{search:'?circuit='+id},Path2D:class{moveTo(){} lineTo(){} arc(){} closePath(){}}});
 }
 const game=loadCircuit('bosque');
+
+test('Contraponto starts on the approved diagonal and has five laps with a continuous runoff beyond the road',()=>{
+  const {TRACK,startDistance,raceLaps,runoffBarriers,gridPosition}=loadCircuit('contraponto');
+  assert.equal(raceLaps,5);
+  const flag=TRACK.pointAt(startDistance);
+  assert(Math.abs(Math.atan2(flag.ty,flag.tx)-Math.atan2(-104,122))<.01);
+  for(const wall of runoffBarriers.paths){
+    for(let i=0;i<wall.length;i++){
+      const p=TRACK.pointAt(startDistance+TRACK.length*i/wall.length);
+      const off=Math.hypot(wall[i].x-p.x,wall[i].y-p.y);
+      assert(off>TRACK.halfWidth-.1 && off<2*TRACK.halfWidth+.1);
+    }
+  }
+  for(let i=0;i<8;i++){
+    const car=gridPosition(i);
+    assert(Math.abs(TRACK.offsetAt(car.x,car.y)-car.lane)<1);
+  }
+});
 
 test('Basalt Coast keeps the approved bridge branches independent',()=>{
   const g=loadCircuit('basalto'),b=g.crossing;
@@ -336,8 +354,8 @@ test('Lap and finish times use the fraction of the tick when the car crosses',()
     assert(Math.abs(car.lapEndedAt-(20*lap+.01))<1e-8);
     assert(Math.abs(car.lastLapTime-(lap===1?20.01:20))<1e-8);
   }
-  assert.equal(game.raceLaps,5);
-  assert(Math.abs(car.finishedAt-100.01)<1e-8);
+  assert.equal(game.raceLaps,6);
+  assert(Math.abs(car.finishedAt-120.01)<1e-8);
 });
 
 test('All eight staggered grid slots leave clearance for the largest cars',()=>{

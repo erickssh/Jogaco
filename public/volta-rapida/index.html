@@ -228,29 +228,35 @@ button:focus-visible{outline:2px solid var(--rust);outline-offset:3px}
     </dialog>
   </main>
 </div>
-<script src="./i18n.js?v=84"></script>
-<script src="./course-settings.js?v=2"></script>
+<script src="./i18n.js?v=85"></script>
+<script src="./course-settings.js?v=3"></script>
 <script src="./car-models.js?v=79"></script>
 <script src="./basalt-course.js?v=1"></script>
-<script src="./circuit.js?v=83"></script>
-<script src="./visual.js?v=86"></script>
-<script src="./car-art.js?v=81"></script>
-<script src="./serpentina.js?v=10"></script>
-<script src="./basalt-surf.js?v=1"></script>
-<script src="./basalt-art.js?v=3"></script>
-<script src="./basalt-venues.js?v=1"></script>
-<script src="./facilities.js?v=88"></script>
+<script src="./gp-course.js?v=2"></script>
+<script src="./circuit.js?v=84"></script>
+<script src="./visual.js?v=88"></script>
+<script src="./car-art.js?v=82"></script>
+<script src="./serpentina.js?v=11"></script>
+<script src="./basalt-surf.js?v=2"></script>
+<script src="./basalt-shadows.js?v=1"></script>
+<script src="./basalt-art.js?v=6"></script>
+<script src="./basalt-venues.js?v=2"></script>
+<script src="./gp-park.js?v=7"></script>
+<script src="./gp-operations.js?v=5"></script>
+<script src="./gp-architecture.js?v=5"></script>
+<script src="./facilities.js?v=90"></script>
 <script src="./park.js?v=85"></script>
 <script src="./water.js?v=2"></script>
 <script src="./shadows.js?v=24"></script>
 <script src="./forest.js?v=51"></script>
 <script src="./grass.js?v=23"></script>
 <script src="./crowd.js?v=29"></script>
-<script src="./terrace.js?v=83"></script>
-<script src="./vehicle.js?v=89"></script>
-<script src="./race.js?v=87"></script>
-<script src="./race-hud.js?v=72"></script>
-<script src="./online-race.js?v=84"></script>
+<script src="./terrace.js?v=84"></script>
+<script src="./vehicle.js?v=91"></script>
+<script src="./race.js?v=90"></script>
+<script src="./skid-trails.js?v=1"></script>
+<script src="./race-hud.js?v=73"></script>
+<script src="./online-race.js?v=85"></script>
 <script src="./race-audio.js?v=76"></script>
 <script src="./race-interface.js?v=83"></script>
 <script>
@@ -328,11 +334,7 @@ let preparationProgress=0;
 let lastFrameError='';
 let audioErrorLogged=false;
 let shutterBurst=-Infinity, lastShutter=-1;
-const skidCanvas=document.createElement('canvas');
-skidCanvas.width=W;skidCanvas.height=H;
-const skidCtx=skidCanvas.getContext('2d');
-const deckSkids=basalt?createDeckCanvas():null;
-let hasSkids=false;
+const skidTrails=createSkidTrails();
 
 function clearKeys(){
   for(const key in keys) keys[key]=false;
@@ -340,9 +342,7 @@ function clearKeys(){
 
 function reset(){
   clearKeys();
-  skidCtx.clearRect(0,0,W,H);
-  if(deckSkids)deckSkids.getContext('2d').clearRect(0,0,deckSkids.width,deckSkids.height);
-  hasSkids=false;
+  skidTrails.clear();
   car={...gridPosition(botCount),id:0,spec:roadCar,carModel:soloCarModel};
   bots=createOpponents(difficulty,{count:botCount});
   const models=OverdriveCars.sampleCarModels(bots.length,[soloCarModel]);
@@ -385,38 +385,6 @@ function pauseForMenu(){
   reset();
 }
 
-function paintSkidMarks(driver){
-  if(isRetired(driver)) return;
-  if(!driver.drifting || Math.abs(driver.lane)>TRACK.halfWidth){
-    driver.lastSkid=null;
-    return;
-  }
-  const fx=Math.cos(driver.a),fy=Math.sin(driver.a);
-  const shape=OverdriveCars.sizeForModel(driver.carModel);
-  const rear=shape.length*.32, side=shape.width*.37;
-  const wheels=[-side,side].map(offset=>({
-    x:driver.x-rear*fx-offset*fy,
-    y:driver.y-rear*fy+offset*fx
-  }));
-  if(driver.lastSkid){
-    hasSkids=true;
-    const onDeck=basalt && isOverCoastBridge(driver);
-    const pen=onDeck?deckSkids.getContext('2d'):skidCtx;
-    pen.save();
-    if(onDeck)pen.translate(deckSkids.width/2-crossing.x,deckSkids.height/2-crossing.y);
-    pen.strokeStyle='rgba(20, 23, 20, 0.48)';
-    pen.lineWidth=3.5;
-    pen.lineCap='round';
-    pen.beginPath();
-    wheels.forEach((wheel,i)=>{
-      pen.moveTo(driver.lastSkid[i].x,driver.lastSkid[i].y);
-      pen.lineTo(wheel.x,wheel.y);
-    });
-    pen.stroke();pen.restore();
-  }
-  driver.lastSkid=wheels;
-}
-
 function raceControls(){
   if(raceMenu.open) return {throttle:0,steer:0,drift:false};
   return {
@@ -457,17 +425,18 @@ function cueRaceCrowds(now){
   if(northLap>=0 && northLap<raceLaps){
     cueCrowd(northCrowd,northLap+1,now,raceLeader<northMarker,raceLeader>=northMarker && raceLeader<northMarker+25);
   }
-  const finishLap=Math.floor((raceLeader+390)/TRACK.length);
-  const finishMarker=finishLap*TRACK.length;
+  const standDistance=grandPrix?finishStand.distance:0;
+  const finishLap=Math.floor((raceLeader-standDistance+390)/TRACK.length);
+  const finishMarker=standDistance+finishLap*TRACK.length;
   if(finishLap<=raceLaps){
     cueCrowd(finishCrowd,finishLap+1,now,raceLeader<finishMarker,raceLeader>=finishMarker && raceLeader<finishMarker+25);
   }
 }
 
 const gardenArt=new Image(), groundArt=new Image(), undergrowthArt=new Image(), houseArt=new Image();
-if(!basalt)gardenArt.src='./bosque-vila.webp';
+if(woods||serpentina)gardenArt.src='./bosque-vila.webp';
 const raceArt=new Image();
-if(!basalt)raceArt.src='./apoio-circuito.webp';
+if(woods||serpentina)raceArt.src='./apoio-circuito.webp';
 if(woods){
   houseArt.src='./casa-bosque.webp';
   groundArt.src='./bosque-grama.webp';
@@ -478,7 +447,7 @@ const terrain=document.createElement('canvas');
 terrain.width=W;terrain.height=H;
 const terrainCtx=terrain.getContext('2d',{alpha:false});
 terrainCtx.imageSmoothingQuality='high';
-const streamMotion=basalt?basaltSurf:createStreamMotion(serpentina);
+const streamMotion=grandPrix?null:basalt?basaltSurf:createStreamMotion(serpentina);
 const originalPark=woods?parkLayout():[];
 const forest=woods?growForest(originalPark):[];
 const scenery=originalPark.filter(([kind])=>species[kind]>=4);
@@ -489,7 +458,7 @@ const woodedPark=scenery.filter(([kind,x,y])=>
 const activePark=scenery.filter(item=>!woodedPark.includes(item));
 let forestRevealTiles,nearbyTreeTrunks;
 let objectShadows, grandstand, facilityArt, finishStandIdle, ready=false;
-const sceneryImages=basalt?[coastVenueAtlas,coastArt,coastCliffs]:serpentina?[gardenArt,raceArt,...canyonImages]:[gardenArt,groundArt,undergrowthArt,houseArt,raceArt];
+const sceneryImages=grandPrix?[gpParkTrees,gpVenueSheet]:basalt?[coastVenueAtlas,coastArt,coastCliffs,coastTrees]:serpentina?[gardenArt,raceArt,...canyonImages]:[gardenArt,groundArt,undergrowthArt,houseArt,raceArt];
 const artReady=Promise.allSettled(sceneryImages.map(image=>image.decode()));
 async function prepareScenery(){
   await artReady;
@@ -502,10 +471,16 @@ async function prepareScenery(){
     grandstand=prepareCoastSupporters();
     await prepareCoast(terrainCtx);
   }
+  if(grandPrix)gpGround(terrainCtx);
   if(woods)paintMeadow(terrainCtx,0,0,W,H,scenery,meadow,undergrowthArt);
   await yieldToBrowser();
   paintAccessRoutes(terrainCtx);
   paintCircuit(terrainCtx,Array.from({length:opponentPaint.length+1},(_,slot)=>gridPosition(slot)));
+  if(grandPrix){
+    gpKerbs(terrainCtx);
+    gpPrepareDetails(terrainCtx);
+    gpStandDeck(terrainCtx,gpLayout.finish);gpStandDeck(terrainCtx,gpLayout.terrace);
+  }
   if(basalt)paintCoastApproach(terrainCtx);
   if(paintCanyonProps)paintCanyonProps();
   for(const facility of raceFacilities) paintFacilityGround(terrainCtx,facility);
@@ -525,9 +500,9 @@ async function prepareScenery(){
   if(serpentina) nearbyTreeTrunks=canyonColliders;
   if(basalt)nearbyTreeTrunks=coastColliders;
   waterBarriers();
-  streamMotion.prepare(terrainCtx);
+  streamMotion?.prepare(terrainCtx);
   facilityArt=prepareFacilityArt(raceArt);
-  if(!basalt)finishStandIdle=prepareFinishStand();
+  if(woods||serpentina)finishStandIdle=prepareFinishStand();
 }
 let scale=1;
 function resizeView(){
@@ -549,7 +524,7 @@ const mapCanvas=document.querySelector('#map');
 const mapCtx=mapCanvas.getContext('2d');
 const overview=document.createElement('canvas');
 overview.width=mapCanvas.width;overview.height=mapCanvas.height;
-const coursePoints=TRACK.arcs.flatMap(arc=>Array.from({length:13},(_,i)=>{
+const coursePoints=TRACK.nodes??TRACK.arcs.flatMap(arc=>Array.from({length:13},(_,i)=>{
   const angle=arc.start+arc.sweep*i/12;
   return {x:arc.x+Math.cos(angle)*arc.radius,y:arc.y+Math.sin(angle)*arc.radius};
 }));
@@ -569,7 +544,8 @@ mapBackground.strokeStyle='#ece4ba';
 mapBackground.stroke(TRACK.path);
 if(basalt)paintCoastMapBridge(mapBackground,mapScale);
 mapBackground.fillStyle='#ecc775';
-mapBackground.fillRect(grid.x-22,grid.y-56,44,112);
+mapBackground.save();mapBackground.translate(grid.x,grid.y);mapBackground.rotate(Math.atan2(grid.ty,grid.tx));
+mapBackground.fillRect(-22,-56,44,112);mapBackground.restore();
 
 function drawMap(driver,opponents){
   mapCtx.setTransform(1,0,0,1,0,0);
@@ -631,7 +607,7 @@ function draw(now,dt){
   // A linear filter is sufficient for the scrolling ground at this scale.
   ctx.imageSmoothingQuality='low';
   ctx.drawImage(terrain,left,top,width,height,0,0,canvas.width,canvas.height);
-  if(serpentina && scale>1){
+  if(serpentina){
     ctx.setTransform(scale,0,0,scale,-left*scale,-top*scale);
     ctx.imageSmoothingQuality='medium';
     paintCanyonRockDetails(ctx,left,top,width,height);
@@ -642,12 +618,15 @@ function draw(now,dt){
     revealForestFloor(ctx,forestRevealTiles,target,forestReveal);
     ctx.setTransform(1,0,0,1,0,0);
   }
-  if(hasSkids) ctx.drawImage(skidCanvas,left,top,width,height,0,0,canvas.width,canvas.height);
+  skidTrails.expire(now);
   ctx.imageSmoothingQuality='medium';
   ctx.setTransform(scale,0,0,scale,-left*scale,-top*scale);
-  streamMotion.paint(ctx,now,left,top,width,height,reducedMotion.matches);
+  skidTrails.draw(ctx,false,left,top,width,height);
+  if(basalt)paintCoastTrees(ctx,left,top,width,height);
+  if(grandPrix)paintGpDetail(ctx,left,top,width,height);
+  streamMotion?.paint(ctx,now,left,top,width,height,reducedMotion.matches);
   for(const f of raceFacilities){
-    const reach=Math.max(f.width,f.depth)*.7;
+    const reach=grandPrix&&f===photographer?Math.hypot(photoLens.x-f.x,photoLens.y-f.y)+155:Math.max(f.width,f.depth)*.7;
     if(f.x+reach<left || f.y+reach<top || f.x-reach>left+width || f.y-reach>top+height) continue;
     if(f===terrace){
       paintNorthTerrace(ctx,crowdMotion(northCrowd,now,reducedMotion.matches),grandstand);
@@ -657,20 +636,18 @@ function draw(now,dt){
     }
   }
   if(finishStand.x+320>left && finishStand.x-320<left+width &&
-     finishStand.y+110>top && finishStand.y-110<top+height){
+     finishStand.y+(grandPrix?320:110)>top && finishStand.y-(grandPrix?320:110)<top+height){
     paintFinishStand(ctx,grandstand,finishStandIdle,crowdMotion(finishCrowd,now,reducedMotion.matches));
   }
   const bridgeVisible=basalt && Math.abs(listener.x-crossing.x)<width/2+crossing.halfWidth+100 && Math.abs(listener.y-crossing.y)<height/2+crossing.halfSpan+60;
-  for(const bot of opponents){
-    if(!(bridgeVisible && isOverCoastBridge(bot)) && !isRetired(bot) && bot.x+45>left && bot.x-45<left+width && bot.y+45>top && bot.y-45<top+height) paintCar(ctx,bot);
+  const cars=[...opponents,driver];
+  // A finisher behind a passing competitor must never wash out the active car.
+  if(cars.some(v=>Number.isFinite(v.finishedAt)))cars.sort((a,b)=>Number(Number.isFinite(b.finishedAt))-Number(Number.isFinite(a.finishedAt)));
+  for(const v of cars){
+    if(isRetired(v) || (bridgeVisible && isOverCoastBridge(v)))continue;
+    if(v.x+45>left && v.x-45<left+width && v.y+45>top && v.y-45<top+height)paintCar(ctx,v,elapsed);
   }
-  if(!(bridgeVisible && isOverCoastBridge(driver)) && !isRetired(driver)){
-    ctx.save();
-    if(driver.recoveryUntil>elapsed)ctx.globalAlpha=.55+.35*Math.cos(elapsed*13);
-    paintCar(ctx,driver);
-    ctx.restore();
-  }
-  if(bridgeVisible)drawCoastCrossing(ctx,[...opponents,driver],elapsed);
+  if(bridgeVisible)drawCoastCrossing(ctx,cars,elapsed);
   if(objectShadows){
     const objects=activePark.filter(([,x,y,s])=>x+s>left && y+s>top && x-s<left+width && y-s<top+height);
     paintObjects(ctx,gardenArt,objectShadows,objects,reducedMotion.matches?0:now/1000,houseArt,target);

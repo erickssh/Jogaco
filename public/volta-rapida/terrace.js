@@ -124,6 +124,7 @@ function drawNorthTerrace(ctx,motion,stand) {
 
 let northTerraceLayer;
 function paintNorthTerrace(ctx,motion,stand) {
+  if(grandPrix){gpCrowd(ctx,terrace,motion);return;}
   if(basalt){paintCoastStand(ctx,terrace,motion,stand);return;}
   if(!northTerraceLayer){
     const canvas=document.createElement('canvas');
@@ -151,7 +152,7 @@ function paintNorthTerrace(ctx,motion,stand) {
 }
 
 // Three seating blocks with two aisles, all facing the finish straight.
-const finishStand={x:grid.x,y:grid.y-292,width:594,depth:181,rows:5,sections:3,seats:10};
+const finishStand=grandPrix?gpLayout.finish:{x:grid.x,y:grid.y-292,width:594,depth:181,rows:5,sections:3,seats:10};
 
 function insideFinishStand(x,y,margin) {
   return Math.abs(x-finishStand.x)<finishStand.width/2+margin &&
@@ -159,6 +160,7 @@ function insideFinishStand(x,y,margin) {
 }
 
 function paintGrandstandShadows(ctx){
+  if(grandPrix)return;
   if(basalt){paintCoastSite(ctx,finishStand,true);return;}
   const {x,y,width,depth}=finishStand;
   ctx.save();
@@ -224,6 +226,7 @@ function prepareFinishStand(){
 }
 
 function paintFinishStand(ctx,stand,layers,motion) {
+  if(grandPrix){gpCrowd(ctx,finishStand,motion);return;}
   if(basalt){paintCoastStand(ctx,finishStand,motion,stand);return;}
   const {deck,fans,width,height}=layers;
   const tick=Math.floor(motion.clock*(motion.age<0?18:36));

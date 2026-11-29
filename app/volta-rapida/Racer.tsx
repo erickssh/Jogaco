@@ -574,7 +574,7 @@ export function Racer({ invite, standalone, initialCircuit }: { invite: string; 
   const menuControls = { preferences, update, expanded, toggleFullscreen };
   return <div className={standalone ? styles.standalone : undefined}><div ref={shell} lang={preferences.language} style={{"--fullscreen-scale":scale} as React.CSSProperties} className={styles.shell + (expanded ? " " + styles.fullscreen : "")}>
     <iframe ref={iframe} className={styles.game} title={t(circuit.nameKey)}
-      src={`/volta-rapida/index.html?menu=1&circuit=${circuit.id}&v=98`} allow="autoplay; fullscreen"
+      src={`/volta-rapida/index.html?menu=1&circuit=${circuit.id}&v=101`} allow="autoplay; fullscreen"
       data-visible={raceVisible} inert={!raceVisible} />
     <div hidden={!showMenu}>
       <Menu circuitId={circuit.id} circuitReady={bootReady} selectCircuit={selectCircuit} screen={screen} shown={showMenu} navigate={navigate} invite={invite} onlineAvailable={onlineEnabled}

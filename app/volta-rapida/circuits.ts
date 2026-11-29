@@ -1,8 +1,8 @@
-import { bosque, serpentina, basalto } from "../../public/volta-rapida/course-settings";
+import { bosque, serpentina, basalto, contraponto } from "../../public/volta-rapida/course-settings";
 
 export type Circuit = {
   id: string;
-  nameKey: "woodsName" | "serpentName" | "basaltName";
+  nameKey: "woodsName" | "serpentName" | "basaltName" | "counterpointName";
   laps: number;
   available: boolean;
   preview: { image: string; background: string };
@@ -27,7 +27,12 @@ const basaltCircuit: Circuit = {
   preview: { image: "/volta-rapida/circuit-previews/basalto.webp", background: "#2a5057" },
   music: { file: "basalt-coast.wav", gain: .51 },
 };
-export const circuits: readonly Circuit[] = [forestCircuit, serpentCircuit, basaltCircuit];
+const grandPrixCircuit: Circuit = {
+  id: "contraponto", ...contraponto, available: true,
+  preview: { image: "/volta-rapida/circuit-previews/contraponto.webp", background: "#244749" },
+  music: { file: "contraponto-theme.wav", gain: .49 },
+};
+export const circuits: readonly Circuit[] = [forestCircuit, serpentCircuit, basaltCircuit, grandPrixCircuit];
 export const playableCircuits = circuits.filter(circuit => circuit.available);
 
 export function findCircuit(id?: string) {

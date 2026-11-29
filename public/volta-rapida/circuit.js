@@ -107,9 +107,10 @@ const mapX = x => (x - 47) * sketchScale + 490;
 const mapY = y => (y - 29) * sketchScale + 500;
 const serpentina=typeof location!=='undefined' && /(?:^|[?&])circuit=serpentina(?:&|$)/.test(location.search);
 const basalt=typeof location!=='undefined' && /(?:^|[?&])circuit=basalto(?:&|$)/.test(location.search);
-const woods=!serpentina && !basalt;
-const circuitName=basalt?'Costa de Basalto':serpentina?'Serpentina':'Whispering Woods';
-const W=basalt?6000:serpentina?5640:3100, H=basalt?3672:serpentina?3680:3050;
+const grandPrix=typeof location!=='undefined' && /(?:^|[?&])circuit=contraponto(?:&|$)/.test(location.search);
+const woods=!serpentina && !basalt && !grandPrix;
+const circuitName=grandPrix?'Contraponto':basalt?'Costa de Basalto':serpentina?'Serpentina':'Whispering Woods';
+const W=grandPrix?Math.ceil(gpX(449)+340):basalt?6000:serpentina?5640:3100, H=grandPrix?Math.ceil(gpY(216)+400):basalt?3672:serpentina?3680:3050;
 const canyonScale=6.4;
 // The vertices and tangent radii of the approved Serpentina drawing (option 03).
 const serpentBends=[
@@ -119,7 +120,7 @@ const serpentBends=[
   [263,302,19],[263,141,21],[221,82,23],[157,82,23],[118,128,22],[132,215,24],
   [80,256,21],[54,312,24],[54,394,24]
 ].map(([x,y,r])=>[140+x*canyonScale,290+y*canyonScale,r*canyonScale]);
-const TRACK = basalt ? makeCircuit(172.8,tangentBends(coastBends())) : serpentina ? makeCircuit(27*canyonScale,tangentBends(serpentBends)) : makeCircuit(180,tangentBends([
+const TRACK = grandPrix ? makeGrandPrixCourse() : basalt ? makeCircuit(172.8,tangentBends(coastBends())) : serpentina ? makeCircuit(27*canyonScale,tangentBends(serpentBends)) : makeCircuit(180,tangentBends([
   [78,122,168],[117,122,156],[130,116,132],[124,103,145],
   [125,92,122],[139,87,139],[143,80,160],[135,68,150],
   [124,68,150],[111,69,166],[102,63,175],[100,48,132],
@@ -130,7 +131,7 @@ const TRACK = basalt ? makeCircuit(172.8,tangentBends(coastBends())) : serpentin
 ].map(([x,y,r])=>[mapX(x),mapY(y),r])));
 const innerEdge = -TRACK.halfWidth, outerEdge = TRACK.halfWidth;
 const firstBend = TRACK.arcs[0];
-const startDistance = basalt?TRACK.straightDistance(21,coastX(464.8123982242),coastY(287)):Math.abs(firstBend.sweep)*firstBend.radius + (serpentina?(TRACK.arcs[1].ax-firstBend.bx)/2:mapX(97.5)-firstBend.bx);
+const startDistance = grandPrix?0:basalt?TRACK.straightDistance(21,coastX(464.8123982242),coastY(287)):Math.abs(firstBend.sweep)*firstBend.radius + (serpentina?(TRACK.arcs[1].ax-firstBend.bx)/2:mapX(97.5)-firstBend.bx);
 const grid = TRACK.pointAt(startDistance);
 const crossing=basalt?coastBridge(TRACK,startDistance):null;
 function drivingLane(car){
@@ -236,7 +237,7 @@ function canyonWalls(){
   });
   return ranges;
 }
-const curveWalls=basalt?[]:serpentina?canyonWalls():[[3170,4015],[5795,6640]];
+const curveWalls=(grandPrix || basalt)?[]:serpentina?canyonWalls():[[3170,4015],[5795,6640]];
 const trackWallWidth=10;
 const trackBarriers=makeTrackBarriers(curveWalls.map(([from,to,side=1,setback=0])=>{
   const steps=Math.ceil((to-from)/5);

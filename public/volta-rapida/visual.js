@@ -1,5 +1,5 @@
 // World-space direction opposite the sun in the upper-left.
-const SUN_SHADOW = { x: .86, y: 1, color: '#213322' };
+const SUN_SHADOW = { x: 1, y: 1, color: '#213322' };
 
 // Each vertex records a point on the ground and the height above it.
 // Rotate the sunlight into object space so rotating a building never rotates the sun.
@@ -155,7 +155,7 @@ function paintCircuit(ctx,startingSlots=[]) {
 
   // Trace the two verges where they cross the river. Railings stay parallel
   // to traffic, and the road surface continues uninterrupted over the water.
-  for (const side of basalt?[]:[-1,1]) {
+  for (const side of (grandPrix||basalt)?[]:[-1,1]) {
     let run = [];
     function rail() {
       if (run.length < 2) { run=[]; return; }
@@ -180,7 +180,9 @@ function paintCircuit(ctx,startingSlots=[]) {
     rail();
   }
   ctx.save();
-  ctx.translate(grid.x-600,grid.y-600);
+  ctx.translate(grid.x,grid.y);
+  ctx.rotate(Math.atan2(grid.ty,grid.tx));
+  ctx.translate(-600,-600);
   const stripe = roadWidth / 20;
   ctx.fillStyle = '#403c36';
   ctx.fillRect(600 - stripe - 2, 600 - TRACK.halfWidth + 2, stripe * 2 + 4, roadWidth - 4);
@@ -191,6 +193,7 @@ function paintCircuit(ctx,startingSlots=[]) {
     }
   }
 
+  ctx.restore();ctx.save();ctx.translate(grid.x-600,grid.y-600);
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = '#e4d5af7d';
   const boxFront=OverdriveCars.maxLength/2+4;
@@ -222,5 +225,5 @@ function carView(car,decay,steeringBlend){
   const steering=car.viewSteeringAngle??0;
   car.viewSteeringAngle=steering+(target-steering)*steeringBlend;
   return {x:car.x+dx,y:car.y+dy,a:car.a+angle,paint:car.paint,name:car.name,lane:car.lane,progress:car.progress,
-    retiredAt:car.retiredAt,carModel:car.carModel,steeringAngle:car.viewSteeringAngle,recoveryUntil:car.recoveryUntil};
+    retiredAt:car.retiredAt,finishedAt:car.finishedAt,carModel:car.carModel,steeringAngle:car.viewSteeringAngle,recoveryUntil:car.recoveryUntil};
 }

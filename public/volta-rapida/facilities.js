@@ -9,9 +9,9 @@ function raceFacility(kind, distance, setback, width, depth, tile, artFront, art
     width, depth, tile, artSize, coastRole};
 }
 
-const terraceDistance=basalt?4950:serpentina?TRACK.length*.237:3775;
-const photographerDistance=basalt?9000:serpentina?TRACK.length*.071:1030;
-const raceFacilities = [
+const terraceDistance=grandPrix?gpLayout.terrace.distance:basalt?4950:serpentina?TRACK.length*.237:3775;
+const photographerDistance=grandPrix?gpLayout.photographer.distance:basalt?9000:serpentina?TRACK.length*.071:1030;
+const raceFacilities = grandPrix?gpLayout.facilities:[
   raceFacility('pits',basalt?1380:serpentina?TRACK.length-720:7160,301,337,215,0,-90,270),
   raceFacility('broadcast',photographerDistance,serpentina?264:323,serpentina?195:172,serpentina?198:160,3,180,serpentina?158:140),
   raceFacility('marshal',basalt?2750:serpentina?TRACK.length*.19:2125,224,100,66,null,90,0,'signals'),
@@ -28,7 +28,7 @@ const terraceApproach=TRACK.pointAt(startDistance+terraceDistance-350);
 // centre of the lens hood's front rim.
 const lensX=-.488*photographer.artSize,lensY=-.246*photographer.artSize;
 const lensCos=Math.cos(photographer.artAngle),lensSin=Math.sin(photographer.artAngle);
-const photoLens=basalt?coastPressLens(photographer):serpentina?canyonLens(photographer):{
+const photoLens=grandPrix?gpTvLens:basalt?coastPressLens(photographer):serpentina?canyonLens(photographer):{
   x:photographer.x+lensX*lensCos-lensY*lensSin,
   y:photographer.y+lensX*lensSin+lensY*lensCos
 };
@@ -80,7 +80,7 @@ function paintCameraFlash(ctx,now,reduced){
   ctx.save();
   ctx.globalAlpha=fade*strength;
   ctx.translate(x,y);
-  ctx.rotate(photographer.artAngle+Math.PI);
+  ctx.rotate(grandPrix?gpTvLens.angle:photographer.artAngle+Math.PI);
   const beam=ctx.createLinearGradient(0,0,reach,0);
   beam.addColorStop(0,'#fffbe8e8');
   beam.addColorStop(.16,'#fff0c6b8');
@@ -132,7 +132,7 @@ function serviceRoutes(f) {
       [side*(f.width/2+38),f.depth/2+18],[endX,endY+8]];
   });
 }
-for(const f of raceFacilities) f.routes=serviceRoutes(f);
+if(!grandPrix)for(const f of raceFacilities) f.routes=serviceRoutes(f);
 
 function nearRoute(x,y,points,clearance) {
   return points.slice(1).some(([bx,by],i)=>{
@@ -208,6 +208,7 @@ function paintMarshal(ctx,angle) {
 }
 
 function paintFacilityGround(ctx,f) {
+  if(grandPrix)return;
   if(basalt){paintCoastFacilityGround(ctx,f);return;}
   if(serpentina && f===photographer){paintCanyonPressGround(ctx);return;}
   ctx.save();
@@ -318,6 +319,7 @@ function paintFacilityTile(ctx, f, atlas, tile, density) {
 // Cache each rotated building and its soft shadow at the original tile density.
 function prepareFacilityArt(atlas) {
   const sprites=new Map();
+  if(grandPrix){sprites.set(photographer,{baked:true});return sprites;}
   if(basalt){
     if(!coastSiteSprites.size)return sprites;
     const paint=(ctx,site)=>paintCoastSite(ctx,site);
@@ -351,7 +353,7 @@ function prepareFacilityArt(atlas) {
 
 function paintFacilityArt(ctx,f,sprites,now,reduced) {
   const sprite=sprites.get(f);
-  if(!sprite) return;
+  if(!sprite || sprite.baked) return;
   if(sprite.paint){sprite.paint(ctx,f,now,reduced);return;}
   const {layer,size}=sprite;
   ctx.drawImage(layer,f.x-size/2,f.y-size/2,size,size);

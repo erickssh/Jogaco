@@ -134,8 +134,8 @@ function renderRaceResults(order){
 
 function updateRaceHud(now){
   cueRaceCrowds(now);
-  paintSkidMarks(car);
-  bots.forEach(paintSkidMarks);
+  skidTrails.sample(car,now);
+  for(const bot of bots)skidTrails.sample(bot,now);
   const order=raceOrder([car,...bots]);
   if(!isRetired(order[0])) cuePhotographer(order[0],now);
   const placed=raceTerminal(car);

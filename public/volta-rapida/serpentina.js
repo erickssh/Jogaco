@@ -20,7 +20,18 @@ canyonArt.stones.detail={frames:[
   [632,502,616,466],[1254,502,622,387],[3,1000,625,469],[634,1000,625,436],
   null,[3,1475,618,534],[627,1475,620,445],[1253,1475,619,474]
 ]};
-const canyonImages = serpentina ? [...Object.entries(canyonArt),
+const plantSheets=[canyonArt.flora,canyonArt.canopy,canyonArt.scrub];
+const canopySpecies=[0,1,2,3,15];
+const canyonTreeAtlas={};
+for(const [row,sheet] of plantSheets.entries()){
+  const frames=[];
+  for(const [col,index] of canopySpecies.entries()){
+    const [w,h]=sheet.frames[index];
+    frames[index]=[col*492+3,row*492+3,Math.round(w*1.6875),Math.round(h*1.6875)];
+  }
+  sheet.detail={frames,canopy:true,get image(){return canyonTreeAtlas.image;}};
+}
+const canyonImages = serpentina ? [...Object.entries(canyonArt),['arvores-cartoon',canyonTreeAtlas],
   ['crags-hd',canyonArt.geology.detail],['boulders-hd',canyonArt.stones.detail]].map(([name,sheet])=>{
   sheet.image=new Image();
   sheet.image.src='./serpentina-'+name+'.webp?v=4';
@@ -29,7 +40,7 @@ const canyonImages = serpentina ? [...Object.entries(canyonArt),
 
 function canyonStamp(ctx,sheet,index,x,y,width,height,anchorX=.5,anchorY=.5,image=sheet.image){
   const left=x-anchorX*width,top=y-anchorY*height;
-  const detail=image===sheet.image && width>=105 && sheet.detail?.frames[index];
+  const detail=image===sheet.image && (sheet.detail?.canopy || width>=105) && sheet.detail?.frames[index];
   if(detail){
     // The new masters already carry one fine, painted contour.
     ctx.drawImage(sheet.detail.image,...detail,left,top,width,height);
@@ -74,9 +85,10 @@ function prepareCanyonShadowMasks(){
     mask.width=sheet.image.naturalWidth;mask.height=sheet.image.naturalHeight;
     const ink=mask.getContext('2d');
     ink.drawImage(sheet.image,0,0);
-    if(sheet===canyonArt.geology){
-      // Contact masks for the landmarks follow the same silhouettes as their art.
+    if(sheet===canyonArt.geology || sheet.detail?.canopy){
+      // Project the same silhouette the player sees on the track.
       for(const [i,source] of sheet.detail.frames.entries()){
+        if(!source)continue;
         const x=i%sheet.cols*sheet.tile+2,y=Math.floor(i/sheet.cols)*sheet.tile+2;
         const [w,h]=sheet.frames[i];
         ink.clearRect(x,y,w,h);
@@ -292,7 +304,8 @@ function canyonShadow(ctx,sheet,index,x,y,w,h,anchorX,anchorY){
     ctx.restore();
     return;
   }
-  const footY=stone?.90:lift<=.20?.89:.96;
+  const tree=sheet.detail?.canopy && sheet.detail.frames[index];
+  const footY=tree ? .93 : stone ? .90 : lift<=.20 ? .89 : .96;
   ctx.translate(x,y+(footY-anchorY)*h);
   if(plant){
     ctx.fillStyle='rgba(77,48,42,.24)';
@@ -624,7 +637,6 @@ function canyonFormations(){
   return result;
 }
 
-const plantSheets=[canyonArt.flora,canyonArt.canopy,canyonArt.scrub];
 canyonArt.flora.roots=[.60,.50,.49,.48,.49,.48,.49,.49,.49,.51,.51,.49,.50,.49,.48,.52];
 canyonArt.canopy.roots=[.57,.50,.46,.50,.44,.46,.50,.30,.47,.47,.50,.52,.57,.52,.51,.49];
 canyonArt.scrub.roots=[.57,.37,.54,.58,.46,.40,.53,.35,.51,.40,.51,.56,.60,.44,.51,.43];
@@ -648,7 +660,6 @@ function canyonPlantSelector(){
 const canyonPlants={
   wash:[10,13,14,11], mesa:[4,6,7,9], basin:[5,8,11,12],
 };
-const canopySpecies=[0,1,2,3,15];
 function canyonTerraceOverlap(x,y,halfWidth,halfHeight){
   // Separating axes of both the upright sprite bounds and the rotated apron.
   const dx=x-terrace.x,dy=y-terrace.y,c=Math.cos(terrace.angle),s=Math.sin(terrace.angle);
@@ -892,7 +903,7 @@ function prepareCanyonRockDetails(placed,sign){
   bounds.push({x:sign.x-108,y:sign.y-36,w:245,h:97});
   for(const [i,p] of placed.entries()){
     const source=p.sheet.detail?.frames[p.index];
-    if(!source || p.w<105)continue;
+    if(!source || (!p.sheet.detail.canopy && p.w<105))continue;
     const r=bounds[i],cx=r.x+r.w/2,cy=r.y+r.h/2;
     if(inRaceFacility(cx,cy,Math.max(r.w,r.h)+36) ||
       insideFinishStand(cx,cy,Math.max(r.w,r.h)*.55+100) ||
@@ -906,11 +917,18 @@ function prepareCanyonRockDetails(placed,sign){
       clip.rect(b.x-2,b.y-2,b.w+4,b.h+4);
       cutouts.push(clip);
     }
-    canyonRockDetails.push({...r,image:p.sheet.detail.image,source,cutouts});
+    if(p.sheet.detail.canopy){
+      // Keep intersecting props in the baked depth order. Isolated trees can
+      // go straight from the illustration to the screen, even at lower zoom.
+      if(cutouts.length)continue;
+      p.liveCanopy=true;
+    }
+    canyonRockDetails.push({...r,image:p.sheet.detail.image,source,cutouts,liveCanopy:p.liveCanopy});
   }
 }
 function paintCanyonRockDetails(ctx,left,top,width,height){
   for(const r of canyonRockDetails){
+    if(!r.liveCanopy && scale<=1)continue;
     if(r.x>=left+width || r.y>=top+height || r.x+r.w<=left || r.y+r.h<=top)continue;
     if(r.cutouts.length){
       ctx.save();
@@ -968,7 +986,7 @@ async function prepareCanyonGround(ctx){
   return ()=>{
     paintCableShadows(ctx);
     paintCanyonPropShadows(ctx,placed);
-    for(const p of placed)canyonStamp(ctx,p.sheet,p.index,p.x,p.y,p.w,p.h,p.anchorX,p.anchorY);
+    for(const p of placed)if(!p.liveCanopy)canyonStamp(ctx,p.sheet,p.index,p.x,p.y,p.w,p.h,p.anchorX,p.anchorY);
     paintCanyonSign(ctx,sign.x,sign.y);
   };
 }

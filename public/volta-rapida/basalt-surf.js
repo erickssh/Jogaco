@@ -155,21 +155,51 @@ function rollBreaker(ctx,packet,phase,small){
   }
   ctx.globalAlpha=opacity;
 }
+function wetCoastStone(index){
+  const sprite=coastalSprite(index);
+  if(sprite.wet)return sprite.wet;
+  const {im}=sprite,w=im.width,h=im.height;
+  const tile=document.createElement('canvas');tile.width=w;tile.height=h;
+  const c=tile.getContext('2d'),original=im.getContext('2d').getImageData(0,0,w,h);
+  const result=c.createImageData(w,h),src=original.data,dst=result.data;
+  const alpha=(x,y)=>x<0||y<0||x>=w||y>=h?0:src[4*(y*w+x)+3]/255;
+  const reflected=[125,157,146],water=[79,145,144],foam=[196,231,206];
+  for(let x=0;x<w;x++){
+    const worldLine=.69+.042*Math.sin(x/w*8)+.025*Math.cos(x/w*15);
+    for(let y=0;y<h;){
+      while(y<h&&!alpha(x,y))y++;
+      const top=y;
+      while(y<h&&alpha(x,y))y++;
+      const bottom=y;
+      for(let v=top;v<bottom;v++){
+        const i=4*(v*w+x),local=(v-top+.5)/Math.max(1,bottom-top);
+        const sub=Math.max(surfEase(worldLine-.025,worldLine+.055,v/h),
+          .74*surfEase(.66,.94,local));
+        // Replace the hard ink on the lit rim with a little reflected sky.
+        // The exposed, shaded facets keep the illustration's own linework.
+        const litRim=Math.max(0,alpha(x+3,v+3)-alpha(x-3,v-3))*(1-sub);
+        const shadeRim=Math.max(0,alpha(x-2,v-2)-alpha(x+2,v+2))*(1-sub);
+        const glint=.32*(1-surfEase(.002,.014,Math.abs(v/h-worldLine)))*alpha(x,v);
+        for(let k=0;k<3;k++){
+          const dry=src[i+k]+(reflected[k]-src[i+k])*(.49*litRim+.045)-4*shadeRim;
+          const wet=dry+(water[k]-dry)*(.53*sub);
+          dst[i+k]=wet+(foam[k]-wet)*glint;
+        }
+        dst[i+3]=src[i+3]*(1-.51*sub);
+      }
+    }
+  }
+  c.putImageData(result,0,0);
+  sprite.wet={tile,contact:coastPebbleShadow(src,w,h,w,h,.15)};return sprite.wet;
+}
 function makeReefStamp(p){
-  const stamp=document.createElement('canvas'),density=2,pad=5;
+  const {tile,contact}=wetCoastStone(p.index),density=2,pad=Math.max(7,p.h*.22);
+  const stamp=document.createElement('canvas');
   stamp.width=Math.ceil((p.w+2*pad)*density);stamp.height=Math.ceil((p.h+2*pad)*density);
-  const c=stamp.getContext('2d');c.scale(density,density);
-  // The lower flanks are submerged. Leave their turquoise silhouette visible
-  // through the water and give the exposed rock a thin, uneven contact line.
-  const x=pad,y=pad,waterline=x=>p.h*(.69+.045*Math.sin(x/p.w*8)+.025*Math.cos(x/p.w*15));
-  inkCoastProp(c,{...p,x:x+p.w/2,y:y+p.h});
-  c.save();c.beginPath();c.moveTo(0,stamp.height/density);
-  for(let i=0;i<=24;i++){const u=(i/24)*(p.w+2*pad);c.lineTo(u,y+waterline(u-pad));}
-  c.lineTo(stamp.width/density,stamp.height/density);c.closePath();c.clip();
-  c.globalCompositeOperation='source-atop';c.fillStyle='#568d89b3';c.fillRect(0,0,p.w+2*pad,p.h+2*pad);
-  c.globalCompositeOperation='destination-out';c.fillStyle='rgba(0,0,0,.54)';c.fillRect(0,0,p.w+2*pad,p.h+2*pad);c.restore();
-  c.globalCompositeOperation='source-atop';c.strokeStyle='rgba(196,231,206,.64)';c.lineWidth=1.3;
-  c.beginPath();for(let i=0;i<=22;i++){const u=p.w*i/22;if(i===0)c.moveTo(x+u,y+waterline(u));else c.lineTo(x+u,y+waterline(u));}c.stroke();
+  const c=stamp.getContext('2d');c.scale(density,density);c.translate(pad,pad);
+  c.save();c.scale(p.w/tile.width,p.h/tile.height);c.fillStyle='rgba(24,78,85,.24)';
+  c.fill(contact);c.restore();
+  c.imageSmoothingQuality='high';c.drawImage(tile,0,0,p.w,p.h);
   return {x:p.x-p.w/2-pad,y:p.y-p.h-pad,w:stamp.width/density,h:stamp.height/density,stamp};
 }
 const basaltSurf={

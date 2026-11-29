@@ -27,6 +27,7 @@ var OverdriveI18n = (() => {
     careerHint: ["Configure um campeonato por etapas.","Set up a multi-race championship.","Configura un campeonato por etapas.","Configurez un championnat en plusieurs manches.","Stelle eine Meisterschaft mit mehreren Rennen zusammen."],
     laps: ["{count} voltas","{count} laps","{count} vueltas","{count} tours","{count} Runden"],
     woodsName: ["Whispering Woods","Whispering Woods","Whispering Woods","Whispering Woods","Whispering Woods"],
+    counterpointName: ["Contraponto","Contraponto","Contraponto","Contraponto","Contraponto"],
     basaltName: ["Costa de Basalto","Basalt Coast","Costa de Basalto","Côte de basalte","Basaltküste"],
     serpentName: ["Serpentina","Serpentine","Serpentina","Serpentina","Serpentina"],
     botCount: ["Quantidade de bots","Number of bots","Número de bots","Nombre de bots","Anzahl der Bots"],

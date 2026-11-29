@@ -16,6 +16,8 @@ function driveCar(car,{throttle,steer,drift},dt){
   const speed=Math.hypot(car.vx,car.vy);
   const ratio=Math.min(1,speed/fullUndersteerSpeed);
   const forwardBefore=car.vx*Math.cos(car.a)+car.vy*Math.sin(car.a);
+  if(drift && !car.handbrakeHeld)car.driftGesture=(car.driftGesture??0)+1;
+  car.handbrakeHeld=!!drift;
   const sliding=drift && grass<.5;
   const turnRate=(sliding?2.58:1.94-1.12*ratio)*turn*(1-.26*grass);
   const steering=steer*turnRate*Math.min(1,speed/95)*(forwardBefore<0?-1:1);
@@ -194,6 +196,7 @@ function resolveRaceEnvironment(car,oldX,oldY){
 let cachedWaterBarriers;
 function waterBarriers(){
   if(cachedWaterBarriers)return cachedWaterBarriers;
+  if(grandPrix)return cachedWaterBarriers=makeTrackBarriers([]);
   if(basalt){const {north,south}=coastGeology();return cachedWaterBarriers=makeTrackBarriers([north,south]);}
   const paths=[];
   for(const side of [-1,1]){

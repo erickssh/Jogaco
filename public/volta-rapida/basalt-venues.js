@@ -59,30 +59,7 @@ function prepareCoastSiteArt(){
       }
       brush.drawImage(coastVenueAtlas,sx,sy,sw,sh,0,0,p.w,p.h);
 
-      // Build one connected cast per piece, with a short reach for the deck
-      // and the vehicles and a taller profile at the mast and lantern.
-      const cast=new Path2D();let previous=null;
-      for(let u=0;u<sw;u+=2){
-        let top=0,foot=sh-1;
-        while(top<sh && pixels[4*(top*sw+u)+3]<132)top++;
-        while(foot>=top && pixels[4*(foot*sw+u)+3]<132)foot--;
-        if(top>=foot){previous=null;continue;}
-        const x=u*p.w/sw,y=foot*p.h/sh;
-        const lift=(foot-top)*p.h/sh*p.lift;
-        const tx=x+SUN_SHADOW.x*lift,ty=y+SUN_SHADOW.y*lift;
-        if(previous){
-          cast.moveTo(previous.x,previous.y-1);cast.lineTo(x,y-1);
-          cast.lineTo(tx,ty);cast.lineTo(previous.tx,previous.ty);cast.closePath();
-        }
-        previous={x,y,tx,ty};
-      }
-      if(p.art==='lifeboat'){
-        // The boat sits in front of the taller watch house. It casts only the
-        // short trolley shadow; the house projects from its own stone footing.
-        const foot=[[.048,.72,18],[.41,.60,28],[.84,.65,25],[.84,.77,20],
-          [.67,.89,19],[.38,.922,19],[.35,.85,20],[.048,.85,17]];
-        cast.addPath(structureShadowPath([foot.map(([u,v,height])=>[u*p.w,v*p.h,height])]));
-      }
+      const cast=coastVenueCast(p,pixels,sw,sh);
       coastSiteSprites.set(p.art,{sprite,cast,density});
     }
   }

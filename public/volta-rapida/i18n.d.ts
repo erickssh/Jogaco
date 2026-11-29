@@ -22,7 +22,7 @@ export type MessageKey =
   | "quickHint"
   | "careerHint"
   | "laps"
-  | "woodsName" | "serpentName" | "basaltName"
+  | "woodsName" | "serpentName" | "basaltName" | "counterpointName"
   | "botCount"
   | "clearTrack"
   | "oneBot"

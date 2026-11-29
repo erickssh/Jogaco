@@ -1,10 +1,34 @@
-// Coastal cutouts share two atlases. Terrain, stone relief and the bridge deck are
+// Coastal cutouts use separate atlases for rocks, landmarks and trees. Terrain, stone relief and the bridge deck are
 // baked during loading. Only surf, driver silhouettes and race actors animate.
-const coastArt=new Image(),coastCliffs=new Image();
+const coastArt=new Image(),coastCliffs=new Image(),coastTrees=new Image();
+if(basalt)coastTrees.src='./basalto-arvores-cartoon.webp';
 if(basalt)coastCliffs.src='./basalto-falesias.webp?v=1';
 if(basalt)coastArt.src='./basalto-costa.webp?v=1';
 const coastFrames=[[291,356],[356,259],[356,308],[356,244],[351,356],[356,290],
   [356,253],[356,297],[180,356],[356,328],[349,356],[356,272],[356,287],[222,356],[356,346],[356,224],[356,298],[356,330],[356,208],[334,356]];
+// Source size and measured trunk contact within each packed 300px tile.
+const coastTreeFrames=[[292,287,.533,.990],[292,250,.353,.988],[220,292,.478,.990],[292,268,.463,.989],[261,292,.676,.990],[292,198,.250,.985],[288,292,.482,.993],[292,237,.452,.987],[292,270,.458,.989],[292,221,.102,.986],[259,292,.381,.993],[280,292,.417,.990],[292,223,.592,.987],[292,278,.398,.993],[292,249,.612,.988],[292,287,.419,.990],[292,268,.712,.989],[292,248,.452,.988],[223,292,.564,.990],[292,271,.504,.993],[292,271,.442,.989],[292,239,.613,.987],[292,290,.664,.990],[292,212,.444,.986]];
+const firstCoastTree=coastFrames.length;
+coastFrames.push(...coastTreeFrames);
+function isCoastTree(index){return index===4 || index===16 || index>=firstCoastTree;}
+function coastTreeRoot(index){
+  if(index===4)return [.267,.944];
+  if(index===16)return [.152,.957];
+  return coastTreeFrames[index-firstCoastTree].slice(2);
+}
+// Painted at higher resolution than the compact masks used for terrain shadows.
+const coastalTreeDraws=[];
+function coastTreeSource(index){
+  const slot=index===4?0:index===16?1:index-firstCoastTree+2;
+  const [w,h]=coastFrames[index];
+  return [slot%6*464+3,Math.floor(slot/6)*464+3,Math.round(w*1.25),Math.round(h*1.25)];
+}
+function paintCoastTrees(ctx,left,top,width,height){
+  for(const t of coastalTreeDraws){
+    if(t.x+t.w<left || t.x>left+width || t.y+t.h<top || t.y>top+height)continue;
+    ctx.drawImage(coastTrees,...t.source,t.x,t.y,t.w,t.h);
+  }
+}
 const coastIndex=new Map(),coastSprites=new Map(),coastGhosts=new Map();
 let coastDeck;
 function coastColliders(x,y){return coastIndex.get(Math.floor(x/192)+','+Math.floor(y/192))??[];}
@@ -80,15 +104,20 @@ function coastalSprite(index){
   if(coastSprites.has(index))return coastSprites.get(index);
   const [w,h]=coastFrames[index],im=document.createElement('canvas');
   im.width=w;im.height=h;const ink=im.getContext('2d');
-  ink.drawImage(index<12?coastArt:coastCliffs,(index%4)*360+2,Math.floor((index%12)/4)*360+2,w,h,0,0,w,h);
+  if(isCoastTree(index)){
+    ink.drawImage(coastTrees,...coastTreeSource(index),0,0,w,h);
+  }else ink.drawImage(index<12?coastArt:coastCliffs,(index%4)*360+2,Math.floor((index%12)/4)*360+2,w,h,0,0,w,h);
   const shadow=document.createElement('canvas');shadow.width=w;shadow.height=h;
   const pen=shadow.getContext('2d');pen.drawImage(im,0,0);pen.globalCompositeOperation='source-in';
   pen.fillStyle='#273b42';pen.fillRect(0,0,w,h);
+  if(isCoastTree(index)){
+    const sprite={im,shadow};coastSprites.set(index,sprite);return sprite;
+  }
   // Build a solid alpha mask once. Feather only the outside edge of the
   // visible artwork; almost-transparent atlas fringes must not grow an outline.
   const rim=document.createElement('canvas');rim.width=w;rim.height=h;
   const rimCtx=rim.getContext('2d'),rgba=ink.getImageData(0,0,w,h);
-  const color=[4,5,11,15,16].includes(index)?[49,67,53]:index===8||index===9?[81,63,50]:[54,59,65];
+  const color=[5,11,15].includes(index)?[49,67,53]:index===8||index===9?[81,63,50]:[54,59,65];
   for(let i=0;i<rgba.data.length;i+=4){
     const a=rgba.data[i+3];rgba.data[i]=color[0];rgba.data[i+1]=color[1];rgba.data[i+2]=color[2];
     rgba.data[i+3]=Math.min(255,Math.max(0,(a-36)*1.5));
@@ -142,7 +171,23 @@ function coastDressing(){
       place(n,x+(rng()-.5)*210,y+(rng()-.5)*156,w);
     }
   }
-  return settleCoastalProps(props);
+  const settled=settleCoastalProps(props);
+  if(coastTrees.naturalWidth)variateCoastTrees(settled);
+  return settled;
+}
+function variateCoastTrees(props){
+  const types=[4,16,...coastTreeFrames.map((_,i)=>i+firstCoastTree)];
+  const rng=coastRandom();
+  for(let i=types.length-1;i>0;i--){
+    const j=Math.floor(rng()*(i+1));[types[i],types[j]]=[types[j],types[i]];
+  }
+  let tree=0;
+  for(const p of props){
+    if(!isCoastTree(p.index))continue;
+    p.index=types[tree++%types.length];
+    const [w,h]=coastFrames[p.index],scale=Math.min(p.w/w,p.h/h);
+    p.w=w*scale;p.h=h*scale;
+  }
 }
 function settleCoastalProps(props){
   const fixed=[],moving=[];
@@ -194,35 +239,8 @@ function inkCoastProp(ctx,p){
 }
 function coastCast(ctx,{index,x,y,w,h}){
   const sprite=coastalSprite(index);
-  if(!sprite.cast){
-    const sw=sprite.im.width,sh=sprite.im.height;
-    const lift=[.52,.22,.52,.20,.49,.14,.24,.095,.73,.31,.47,.17,.18,.65,.31,.13,.41,.21,.09,.31][index];
-    const pine=index===4 || index===16,root=index===16?.12:index===4?.25:.5,base=pine?.963:.89;
-    const cast=document.createElement('canvas');cast.width=sw+sh;cast.height=sh*2;
-    const brush=cast.getContext('2d');brush.fillStyle='#273b42';
-    brush.save();brush.translate(root*sw,base*sh);
-    brush.transform(.91,0,-lift*SUN_SHADOW.x,-lift*SUN_SHADOW.y,0,0);
-    brush.drawImage(sprite.shadow,-root*sw,-base*sh);brush.restore();
-    // Connect the cast to each stone's sloping toe rather than a horizontal
-    // baseline. Composite the contact and cast once, even on stepped rock.
-    if(!pine){
-      const alpha=sprite.im.getContext('2d').getImageData(0,0,sw,sh).data;
-      let last=null;
-      for(let u=0;u<sw;u+=2){
-        let top=0,bottom=sh-1;
-        while(top<sh && alpha[4*(top*sw+u)+3]<100)top++;
-        while(bottom>=top && alpha[4*(bottom*sw+u)+3]<100)bottom--;
-        if(top>=bottom || (index===2 && bottom<sh*.72)){last=null;continue;}
-        const reach=(bottom-top)*lift*.79+2,side=u+reach*SUN_SHADOW.x,tip=bottom+reach*SUN_SHADOW.y;
-        if(last){coastPath(brush,[[last.u,last.bottom-2],[u,bottom-2],[side,tip],[last.side,last.tip]],true);brush.fill();}
-        last={u,bottom,side,tip};
-      }
-    }else{
-      brush.beginPath();brush.ellipse(root*sw,base*sh,sw*.084,sh*.025,.21,0,Math.PI*2);brush.fill();
-    }
-    sprite.cast=cast;
-  }
-  ctx.save();ctx.globalAlpha=.32;
+  if(!sprite.cast)sprite.cast=coastPropCast(sprite,index);
+  ctx.save();ctx.globalAlpha=.35;
   ctx.drawImage(sprite.cast,x-w/2,y-h,sprite.cast.width*w/sprite.im.width,sprite.cast.height*h/sprite.im.height);
   ctx.restore();
 }
@@ -237,11 +255,16 @@ async function prepareCoast(ctx){
   ctx.restore();
   await new Promise(r=>setTimeout(r,0));
   coastIndex.clear();
+  coastalTreeDraws.length=0;
   for(const p of land){
-    inkCoastProp(ctx,p);
     const {index,x,y,w,h}=p;
+    if(isCoastTree(index))coastalTreeDraws.push({index,x:x-w/2,y:y-h,w,h,source:coastTreeSource(index)});
+    else inkCoastProp(ctx,p);
     if([5,7,11,15,18].includes(index))continue;
-    if(index===4 || index===16 || index===8)coastSolid(x+(index===8?0:-.19)*w,y-h*.09,w*(index===8?.28:.095));
+    if(isCoastTree(index)){
+      const [u,v]=coastTreeRoot(index);
+      coastSolid(x+(u-.5)*w,y+(v-1)*h,w*.095);
+    }else if(index===8)coastSolid(x,y-h*.09,w*.28);
     else for(const side of [-1,1])coastSolid(x+side*w*.20,y-h*.18,w*.23);
   }
   coastDeck=buildCoastDeck();
@@ -285,11 +308,11 @@ function paintCoastApproach(ctx){
   ctx.save();ctx.translate(x,y);
   const shadow=ctx.createLinearGradient(0,-h,0,h);shadow.addColorStop(0,'#35454c00');shadow.addColorStop(.26,'#26384251');shadow.addColorStop(.74,'#26384251');shadow.addColorStop(1,'#35454c00');
   ctx.fillStyle=shadow;ctx.fillRect(-w+11,-h+16,2*w+14,2*h);
-  // Exposed abutments sit beyond the underpass runoff. Offset cast and
-  // staggered basalt blocks give the deck a visible thickness from above.
+  // Each exposed footing casts from the same corners as its basalt blocks.
+  const abutmentCast=structureShadowPath([roofFootprint(-14,-21,15,20,17)]);
   for(const side of [-1,1])for(const end of [-1,1]){
     const bx=side*(w+3),by=end*(h-18);
-    ctx.fillStyle='#34464b68';ctx.fillRect(bx-14+8,by-20+11,33,46);
+    ctx.save();ctx.translate(bx,by);ctx.fillStyle='#34464b68';ctx.fill(abutmentCast);ctx.restore();
     for(let row=0;row<3;row++){
       const j=by-21+row*14;
       ctx.fillStyle=['#7b817b','#717978','#676f70'][row];ctx.fillRect(bx-14,j,29,13);
@@ -324,17 +347,17 @@ function coastCarGhost(ctx,driver){
 function drawCoastCrossing(ctx,drivers,elapsed){
   const {x,y,halfWidth:w,halfSpan:h}=crossing;
   ctx.drawImage(coastDeck,x-coastDeck.width/2,y-coastDeck.height/2);
-  ctx.drawImage(deckSkids,x-deckSkids.width/2,y-deckSkids.height/2);
+  ctx.save();ctx.beginPath();ctx.rect(x-w,y-h,w*2,h*2);ctx.clip();
+  skidTrails.draw(ctx,true,x-w,y-h,w*2,h*2);ctx.restore();
   ctx.save();ctx.beginPath();ctx.rect(x-w-4,y-h,2*w+8,2*h);ctx.clip();
   for(const car of drivers)if(!isRetired(car) && crossing.layer(car.progress)===-1 &&
     Math.abs(car.x-x)<w+64 && Math.abs(car.y-y)<h+52){
-    ctx.save();if(car.recoveryUntil>elapsed)ctx.globalAlpha=.55+.35*Math.cos(elapsed*13);
+    ctx.save();ctx.globalAlpha*=raceCarOpacity(car,elapsed);
     coastCarGhost(ctx,car);ctx.restore();
   }
   ctx.restore();
   for(const car of drivers)if(!isRetired(car) && isOverCoastBridge(car)){
-    ctx.save();if(car.recoveryUntil>elapsed)ctx.globalAlpha=.55+.35*Math.cos(elapsed*13);
-    paintCar(ctx,car);ctx.restore();
+    paintCar(ctx,car,elapsed);
   }
 }
 function paintCoastMapBridge(ctx,scale){

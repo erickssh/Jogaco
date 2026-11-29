@@ -5,7 +5,7 @@ import { playableCircuits } from "./circuits";
 
 export const metadata: Metadata = {
   title: "Overdrive — Jogaço",
-  description: "Corra em Whispering Woods, Serpentina e Costa de Basalto contra a máquina ou com amigos.",
+  description: "Corra em Whispering Woods, Serpentina, Costa de Basalto e Contraponto contra a máquina ou com amigos.",
 };
 
 export default async function RacerPage({ searchParams }: { searchParams: Promise<{ sala?: string; play?: string; circuit?: string }> }) {
