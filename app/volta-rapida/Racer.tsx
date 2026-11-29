@@ -9,13 +9,13 @@ import { usePreferences } from "./preferences";
 import { text, type MessageKey } from "../../public/volta-rapida/i18n";
 import { carModels, defaultModel, isCarModel, sampleCarModels } from "../../public/volta-rapida/car-models";
 import { useSoundtrack } from "./soundtrack";
-import { forestCircuit } from "./championship";
+import { findCircuit, forestCircuit } from "./circuits";
 import { useFullscreen } from "./useFullscreen";
 import styles from "./racer.module.css";
 
-type Player = { pid: string; name: string; host: boolean; joinedAt: number; carModel: string; readyFor?: string };
+type Player = { pid: string; name: string; host: boolean; joinedAt: number; carModel: string; readyFor?: string; circuitId?: string; preparedCircuit?: string };
 type Room = { code: string; access: Access; topic: string; me: Player };
-type Match = { id: string; startedAt: number; host: string; difficulty: Difficulty; fillBots: boolean; players: Player[]; botModels: string[] };
+type Match = { circuitId?: string; id: string; startedAt: number; host: string; difficulty: Difficulty; fillBots: boolean; players: Player[]; botModels: string[] };
 type Result = { id: number; name: string; place: number; time: number | null };
 type Snapshot = {
   match: Match; frame: number; cars: unknown[]; raceClosed: boolean; remaining: number; elapsed: number; results: Result[] | null;
@@ -34,6 +34,7 @@ function playerList(channel: RealtimeChannel) {
     return player ? [{
       pid: key, name: player.name.slice(0, 24), host: player.host, joinedAt: player.joinedAt,
       carModel: isCarModel(player.carModel) ? player.carModel : defaultModel,
+      circuitId: player.circuitId, preparedCircuit: player.preparedCircuit,
       readyFor: typeof player.readyFor === "string" ? player.readyFor : undefined,
     }] : [];
   }).sort((a, b) => Number(b.host) - Number(a.host) || a.joinedAt - b.joinedAt || a.pid.localeCompare(b.pid));
@@ -46,8 +47,8 @@ function validInput(input: Input) {
     && typeof controls.drift === "boolean";
 }
 
-export function Racer({ invite, standalone }: { invite: string; standalone: boolean }) {
-  const [screen, setScreen] = useState<MenuScreen>(invite ? "join" : "main");
+export function Racer({ invite, standalone, initialCircuit }: { invite: string; standalone: boolean; initialCircuit?: string }) {
+  const [screen, setScreen] = useState<MenuScreen>(invite ? "join" : initialCircuit ? "quick" : "main");
   const [soloRace, setSoloRace] = useState(false);
   const [room, setRoom] = useState<Room | null>(null);
   const roomRef = useRef<Room | null>(null);
@@ -65,8 +66,9 @@ export function Racer({ invite, standalone }: { invite: string; standalone: bool
   const exitRoomRef = useRef<(destination: MenuScreen) => void>(() => {});
   const copyRef = useRef<() => Promise<void>>(async () => {});
   const [frameReady, setFrameReady] = useState(false);
-  const [loadProgress, setLoadProgress] = useState(0);
+  const [frameProgress, setFrameProgress] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [menuReady, setMenuReady] = useState(false);
   const [starting, setStarting] = useState(false);
   const [results, setResults] = useState<Result[] | null>(null);
   const [noticeKey, setNotice] = useState<MessageKey | "">("");
@@ -75,10 +77,22 @@ export function Racer({ invite, standalone }: { invite: string; standalone: bool
   const t = (key:MessageKey, values?:Record<string, number>) => text(preferences.language,key,values);
   const { shell, expanded, scale, toggleFullscreen } = useFullscreen();
   const raceVisible = soloRace || (active && !parked);
-  const musicReady = useSoundtrack(preferences, frameReady && loaded, forestCircuit, raceVisible);
+  const [circuit,setCircuit]=useState(()=>findCircuit(initialCircuit));
+  const requestedCircuit=useRef(circuit.id);
+  const musicReady = useSoundtrack(preferences, loaded, circuit, raceVisible);
   const bootReady = frameReady && loaded && musicReady;
+  const loadingFraction = bootReady ? 1 : .80 * frameProgress + .12 * Number(musicReady) + .04 * Number(loaded);
+  useEffect(() => {
+    if (!bootReady || menuReady) return;
+    // Paint the completed progress bar before revealing the menu.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setMenuReady(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [bootReady, menuReady]);
   const listing = useMemo(() => room?.me.host && room.access === "publica" && network === "connected"
-    ? { code:room.code, host:room.me.name, seats:Math.max(1,Math.min(playerLimit,players.length)), racing:active }
+    ? { code:room.code, host:room.me.name, seats:Math.max(1,Math.min(playerLimit,players.length)),
+      racing:active, circuitId:room.me.circuitId }
     : null, [room, network, players.length, active]);
   const { rooms, directoryStatus } = usePublicRooms(Boolean(listing) || (screen === "join" && !admitted), listing);
   const iframe = useRef<HTMLIFrameElement>(null);
@@ -95,6 +109,17 @@ export function Racer({ invite, standalone }: { invite: string; standalone: bool
     raceId: "", sent: -Infinity, pending: new Set(), rtt: Infinity, offset: 0,
   });
 
+  const selectCircuit = useCallback((id:string) => {
+    const next=findCircuit(id);
+    if(next.id===requestedCircuit.current) return;
+    requestedCircuit.current=next.id;
+    port.current?.close();
+    port.current=null;
+    setFrameReady(false);
+    setFrameProgress(0);
+    setLoadFailed(false);
+    setCircuit(next);
+  }, []);
   const post = useCallback((type: string, payload: unknown) => {
     port.current?.postMessage({ type, payload });
   }, []);
@@ -133,7 +158,7 @@ export function Racer({ invite, standalone }: { invite: string; standalone: bool
     const ch = channel.current;
     if (!room || !ch || race.current?.id !== raceId || readyFor.current === raceId) return;
     readyFor.current = raceId;
-    const tracked = await ch.track({ ...room.me, readyFor: raceId });
+    const tracked = await ch.track({ ...room.me, readyFor: raceId, preparedCircuit: requestedCircuit.current });
     if (race.current?.id !== raceId || channel.current !== ch) return;
     if (tracked !== "ok") {
       readyFor.current = undefined;
@@ -146,13 +171,15 @@ export function Racer({ invite, standalone }: { invite: string; standalone: bool
     const document = frame?.contentDocument;
     if (!frame?.contentWindow || !document || document.readyState !== "complete" ||
         !document.querySelector("#race-setup") || connectedDocument.current === document) return;
+    if(new URL(document.URL).searchParams.get("circuit")!==requestedCircuit.current) return;
     connectedDocument.current = document;
     port.current?.close();
     const bus = new MessageChannel();
     port.current = bus.port1;
     bus.port1.onmessage = ({ data }) => {
+      if (port.current !== bus.port1) return;
       const room = roomRef.current;
-      if (data.type === "loading-progress") setLoadProgress(data.payload.progress);
+      if (data.type === "loading-progress") setFrameProgress(data.payload.progress);
       if (data.type === "load-failed") setLoadFailed(true);
       if (data.type === "connected") {
         setFrameReady(true);
@@ -211,6 +238,12 @@ export function Racer({ invite, standalone }: { invite: string; standalone: bool
     if (frameReady && loaded) post("preferences", { ...preferences, muted: preferences.muted || parked, expanded, scale });
   }, [expanded, scale, frameReady, loaded, parked, post, preferences]);
 
+  useEffect(()=>{
+    if(!bootReady || !room || network!=="connected") return;
+    const ch=channel.current;
+    if(ch) void ch.track({...room.me,readyFor:readyFor.current,preparedCircuit:circuit.id});
+  },[bootReady,circuit.id,room,network]);
+
   useEffect(() => {
     const frame = iframe.current;
     frame?.addEventListener("load",connectFrame);
@@ -235,7 +268,9 @@ export function Racer({ invite, standalone }: { invite: string; standalone: bool
     ch.on("presence", { event: "sync" }, () => {
       roster.current = playerList(ch);
       setPlayers(roster.current);
-      if (roster.current.some(player => player.host)) {
+      const owner=roster.current.find(player=>player.host);
+      if (owner) {
+        if(!room.me.host) selectCircuit(findCircuit(owner.circuitId).id);
         admittedHere = true;
         setAdmitted(true);
         setJoining(false);
@@ -260,6 +295,7 @@ export function Racer({ invite, standalone }: { invite: string; standalone: bool
           setNotice("waitNext");
           return;
         }
+        selectCircuit(findCircuit(match.circuitId).id);
         race.current = match;
         readyFor.current = undefined;
         latest.current = null;
@@ -347,7 +383,7 @@ export function Racer({ invite, standalone }: { invite: string; standalone: bool
       channel.current = null;
       void client.removeChannel(ch);
     };
-  }, [room, post, waitForStart]);
+  }, [room, post, selectCircuit, waitForStart]);
 
   useLayoutEffect(() => {
     if (!raceVisible) return;
@@ -370,7 +406,7 @@ export function Racer({ invite, standalone }: { invite: string; standalone: bool
       return;
     }
     const attempt = ++roomAttempt.current;
-    const me = { pid: crypto.randomUUID(), name: name.trim().slice(0, 24) || (host ? t("host") : t("driver")), host, joinedAt: Date.now(), carModel };
+    const me = { pid: crypto.randomUUID(), name: name.trim().slice(0, 24) || (host ? t("host") : t("driver")), host, circuitId:host?circuit.id:undefined, joinedAt: Date.now(), carModel };
     setNotice("");
     setInviteLink("");
     setJoining(true);
@@ -476,11 +512,12 @@ export function Racer({ invite, standalone }: { invite: string; standalone: bool
   }
 
   const start = useCallback((guests: Player[]) => {
-    if (!room?.me.host || !bootReady || network !== "connected" || !guests.length || pendingStart.current) return;
+    if (!room?.me.host || !bootReady || network !== "connected" || !guests.length || pendingStart.current ||
+      guests.some(guest => (guest.preparedCircuit ?? forestCircuit.id) !== circuit.id)) return;
     const players = [room.me, ...guests];
     const botModels = fillBots ? sampleCarModels(8 - players.length, players.map(player => player.carModel)) : [];
     const match = { id: crypto.randomUUID(), startedAt: Date.now(), host: room.me.pid,
-      difficulty, fillBots, players, botModels };
+      difficulty, fillBots, players, botModels, circuitId:circuit.id };
     race.current = match;
     readyFor.current = undefined;
     latest.current = null;
@@ -490,7 +527,7 @@ export function Racer({ invite, standalone }: { invite: string; standalone: bool
     waitForStart(match.id,"online");
     unlockFrame();
     post("start", { match, host: true, id: 8 });
-  }, [room, bootReady, network, difficulty, fillBots, post, unlockFrame, waitForStart]);
+  }, [room, bootReady, network, difficulty, fillBots, circuit.id, post, unlockFrame, waitForStart]);
 
   const rematchId = race.current?.id;
   const rematchPlayers = players.filter(player => race.current?.players.some(racer => racer.pid === player.pid));
@@ -530,16 +567,17 @@ export function Racer({ invite, standalone }: { invite: string; standalone: bool
   useEffect(() => {
     if (room && active) post("race-room-menu",{settings:room.me.host && Boolean(results),fillBots,difficulty,message:roomInfo});
   }, [room,active,results,fillBots,difficulty,roomInfo,post]);
-  const showLobby = bootReady && room && admitted && !active;
-  const showMenu = bootReady && !raceVisible && !showLobby;
+  const canNavigate = menuReady && !loadFailed;
+  const showLobby = canNavigate && room && admitted && !active;
+  const showMenu = canNavigate && !raceVisible && !showLobby;
 
   const menuControls = { preferences, update, expanded, toggleFullscreen };
   return <div className={standalone ? styles.standalone : undefined}><div ref={shell} lang={preferences.language} style={{"--fullscreen-scale":scale} as React.CSSProperties} className={styles.shell + (expanded ? " " + styles.fullscreen : "")}>
-    <iframe ref={iframe} className={styles.game} title={forestCircuit.name}
-      src="/volta-rapida/index.html?menu=1&v=81" allow="autoplay; fullscreen"
+    <iframe ref={iframe} className={styles.game} title={t(circuit.nameKey)}
+      src={`/volta-rapida/index.html?menu=1&circuit=${circuit.id}&v=98`} allow="autoplay; fullscreen"
       data-visible={raceVisible} inert={!raceVisible} />
     <div hidden={!showMenu}>
-      <Menu screen={screen} shown={showMenu} navigate={navigate} invite={invite} onlineAvailable={onlineEnabled}
+      <Menu circuitId={circuit.id} circuitReady={bootReady} selectCircuit={selectCircuit} screen={screen} shown={showMenu} navigate={navigate} invite={invite} onlineAvailable={onlineEnabled}
         rooms={rooms} directoryStatus={directoryStatus} pending={joining} notice={notice}
         starting={starting} parkedRace={parked} onRace={startSolo} onRoom={enter} {...menuControls}/>
     </div>
@@ -550,29 +588,31 @@ export function Racer({ invite, standalone }: { invite: string; standalone: bool
           <button className={styles.back} onClick={()=>leave()}><span aria-hidden="true">‹&nbsp;</span>{t("leaveRoom")}</button>
           <h2>{t("onlineRoom")}</h2>
           <div className={styles.menuStack}>
-            <p className={styles.detail}>{room.access==="privada"?t("privateRoom"):t("publicRoom")} · {Math.min(players.length,playerLimit)}/{playerLimit} {t("drivers")}</p>
+            <p className={styles.detail}>{room.access==="privada"?t("privateRoom"):t("publicRoom")} · {Math.min(players.length,playerLimit)}/{playerLimit} {t("drivers")} · {t(circuit.nameKey)}</p>
             <ul className={styles.roomList}>{players.slice(0,playerLimit).map(player=>
               <li key={player.pid}><span>{player.name} · {carModels.find(car=>car.id===player.carModel)?.name}</span>
                 <span>{player.host?t("host"):player.pid===room.me.pid?t("you"):t("driver")}</span></li>)}</ul>
             {room.me.host && <>{roomOptions()}
-              <button className={styles.primary} disabled={starting || network!=="connected" || players.length<2}
+              <button className={styles.primary} disabled={starting || !bootReady || network!=="connected" || players.length<2 || players.some(p=>!p.host && (p.preparedCircuit ?? forestCircuit.id)!==circuit.id)}
                 onClick={()=>start(roster.current.filter(player=>!player.host).slice(0,playerLimit-1))}>
-                {starting?t("preparing"):t("startRace")}
+                {starting?t("preparing"):!bootReady?t("loadingCircuit"):t("startRace")}
               </button>
             </>}
             <button className={styles.secondary} onClick={copy}>{t("copyInvite")}</button>
-            {status && <p className={styles.detail} role="status">{status}</p>}
+            {(status || (!room.me.host && !bootReady)) && <p className={styles.detail} role="status">{status || t("loadingCircuit")}</p>}
             {notice && <p className={styles.notice} role="status">{notice}</p>}
           </div>
         </section>
       </div>
     </div>}
-    <div className={styles.boot} data-complete={bootReady} aria-hidden={bootReady}>
+    <div className={styles.boot} data-complete={canNavigate} aria-hidden={canNavigate}>
       <div>
-        <img src="/volta-rapida/overdrive-mark.webp" alt="Overdrive" width="1080" height="720" fetchPriority="high"/>
-        {loadFailed && <p role="status">{t("loadFailed")}</p>}
-        {loadFailed ? <button className={styles.secondary} onClick={()=>location.reload()}>{t("retry")}</button>
-          : <progress max={1} value={loadProgress*.85+(musicReady ? .15 : 0)} aria-label={t("loading")}/>}
+        <img src="/volta-rapida/overdrive-mark.webp" alt="Overdrive" width={1080} height={720} fetchPriority="high"/>
+        {!loadFailed && <progress max={1} value={loadingFraction} aria-label={t("loading")}/>}
+        {loadFailed && <>
+          <p role="status">{t("loadFailed")}</p>
+          <button className={styles.secondary} onClick={()=>location.reload()}>{t("retry")}</button>
+        </>}
       </div>
     </div>
   </div></div>;

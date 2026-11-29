@@ -1,7 +1,7 @@
 /* A sala usa a mesma física da corrida solo. Só o anfitrião simula o pelotão. */
 const onlineRace = (() => {
   const step = 1 / 60;
-  const duration = 180;
+  const duration = !woods ? Math.ceil(raceLength/125) : 60*raceLaps;
   const idle = { throttle: 0, steer: 0, drift: false };
   let port, match, host, field, frameNumber = 0, receivedFrame;
   let startAt, lastSend, accumulator, snapshotAt, finalResults;
@@ -187,7 +187,7 @@ const onlineRace = (() => {
           driveCar(car, done ? idle : controls, slice);
           for (const driver of bots) if(!isRetired(driver)) carContact(car, driver);
           resolveRaceEnvironment(car,x,y);
-          car.lane=TRACK.offsetAt(car.x,car.y);
+          car.lane=drivingLane(car);
         }
       }
 

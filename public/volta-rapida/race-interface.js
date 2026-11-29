@@ -139,7 +139,7 @@ document.querySelector('#race-bot-level').onchange = event => onlineRace.roomAct
 
 const dialScale = document.querySelector('#dial-scale');
 const dialNeedle = document.querySelector('#speed-needle');
-const dialMaximum = 220;
+const dialMaximum = Math.ceil(roadCar.topSpeed * kilometersPerHour / 40) * 40;
 const angleAt = value => -128 + 256 * value / dialMaximum;
 const dialPoint = (value,radius) => {
   const angle = angleAt(value) * Math.PI / 180;
@@ -152,9 +152,9 @@ function dialElement(name, attributes, className) {
   dialScale.append(node);
   return node;
 }
-for (const [from,to,className] of [[0,220,'dial-track'],[180,220,'dial-track dial-band']]) {
+for (const [from,to,className] of [[0,dialMaximum,'dial-track'],[dialMaximum-40,dialMaximum,'dial-track dial-band']]) {
   const [x,y] = dialPoint(from,53), [endX,endY] = dialPoint(to,53);
-  dialElement('path',{d:'M'+x+' '+y+' A53 53 0 '+Number(to-from>155)+' 1 '+endX+' '+endY},className);
+  dialElement('path',{d:'M'+x+' '+y+' A53 53 0 '+Number(angleAt(to)-angleAt(from)>180)+' 1 '+endX+' '+endY},className);
 }
 for (let value=0; value<=dialMaximum; value+=10) {
   const major = value % 40 === 0;

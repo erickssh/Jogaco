@@ -13,7 +13,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:#536743;color:var(--ink);font-family:"DM Sans",system-ui,sans-serif}
 .card button:disabled{opacity:.68;cursor:default}
-.race-options{position:absolute;z-index:2;inset:0;display:grid;place-items:center;background:#252d22a8;padding:16px;overflow:auto}
+.race-options{position:absolute;z-index:2;inset:0;display:grid;place-items:center;background:#252d22a8;padding:12px;overflow:auto}
 [hidden]{display:none!important}
 .race-options .card{max-width:470px;width:100%;padding:27px clamp(18px,4vw,42px)}
 .race-options fieldset{border:0;padding:0;margin:20px 0;min-width:0}
@@ -107,7 +107,7 @@ button:focus-visible{outline:2px solid var(--rust);outline-offset:3px}
 @keyframes loading-sweep{from{transform:translateX(-100%)}to{transform:translateX(360%)}}
 @keyframes loading-exit{to{opacity:0}}
 @media(prefers-reduced-motion:reduce){.loading-fill{transition:none}.loading-fill::after,.loading-screen.fade-out{animation:none}}
-</style>
+    </style>
 <link rel="stylesheet" href="./race-interface.css?v=75">
 </head>
 <body>
@@ -133,7 +133,7 @@ button:focus-visible{outline:2px solid var(--rust);outline-offset:3px}
       <span class="course">Whispering Woods</span>
       <div class="race">
         <div class="stat"><small data-i18n="position"></small><strong id="position">1 / 8</strong></div>
-        <div class="stat"><small data-i18n="lap"></small><strong id="lap">0 / 3</strong></div>
+        <div class="stat"><small data-i18n="lap"></small><strong id="lap"></strong></div>
       </div>
     </section>
     <aside class="standings" id="standings" hidden><strong data-i18n="standings"></strong><ol></ol></aside>
@@ -228,24 +228,31 @@ button:focus-visible{outline:2px solid var(--rust);outline-offset:3px}
     </dialog>
   </main>
 </div>
-<script src="./i18n.js?v=77"></script>
+<script src="./i18n.js?v=84"></script>
+<script src="./course-settings.js?v=2"></script>
 <script src="./car-models.js?v=79"></script>
-<script src="./circuit.js?v=52"></script>
-<script src="./visual.js?v=81"></script>
+<script src="./basalt-course.js?v=1"></script>
+<script src="./circuit.js?v=83"></script>
+<script src="./visual.js?v=86"></script>
 <script src="./car-art.js?v=81"></script>
-<script src="./facilities.js?v=79"></script>
-<script src="./park.js?v=45"></script>
-<script src="./shadows.js?v=23"></script>
-<script src="./forest.js?v=50"></script>
+<script src="./serpentina.js?v=10"></script>
+<script src="./basalt-surf.js?v=1"></script>
+<script src="./basalt-art.js?v=3"></script>
+<script src="./basalt-venues.js?v=1"></script>
+<script src="./facilities.js?v=88"></script>
+<script src="./park.js?v=85"></script>
+<script src="./water.js?v=2"></script>
+<script src="./shadows.js?v=24"></script>
+<script src="./forest.js?v=51"></script>
 <script src="./grass.js?v=23"></script>
 <script src="./crowd.js?v=29"></script>
-<script src="./terrace.js?v=80"></script>
-<script src="./vehicle.js?v=81"></script>
-<script src="./race.js?v=80"></script>
+<script src="./terrace.js?v=83"></script>
+<script src="./vehicle.js?v=89"></script>
+<script src="./race.js?v=87"></script>
 <script src="./race-hud.js?v=72"></script>
-<script src="./online-race.js?v=81"></script>
+<script src="./online-race.js?v=84"></script>
 <script src="./race-audio.js?v=76"></script>
-<script src="./race-interface.js?v=76"></script>
+<script src="./race-interface.js?v=83"></script>
 <script>
 const gameApp=document.querySelector('.app');
 const loadingScreen=document.querySelector('#loading-screen');
@@ -292,8 +299,11 @@ function setRacePreferences(preferences){
 
 function updateRaceLanguage(){
   document.documentElement.lang=language;
+  const name=translate(raceCourse.nameKey);
+  document.querySelector('.course-hud').setAttribute('aria-label',name);
+  document.querySelector('.course').textContent=name;
   for(const element of document.querySelectorAll('[data-i18n]')){
-    element.textContent=translate(element.dataset.i18n);
+    element.textContent=translate(element.dataset.i18n,{count:raceLaps});
   }
   for(const element of document.querySelectorAll('[data-i18n-label]')){
     element.setAttribute('aria-label',translate(element.dataset.i18nLabel));
@@ -321,6 +331,7 @@ let shutterBurst=-Infinity, lastShutter=-1;
 const skidCanvas=document.createElement('canvas');
 skidCanvas.width=W;skidCanvas.height=H;
 const skidCtx=skidCanvas.getContext('2d');
+const deckSkids=basalt?createDeckCanvas():null;
 let hasSkids=false;
 
 function clearKeys(){
@@ -330,6 +341,7 @@ function clearKeys(){
 function reset(){
   clearKeys();
   skidCtx.clearRect(0,0,W,H);
+  if(deckSkids)deckSkids.getContext('2d').clearRect(0,0,deckSkids.width,deckSkids.height);
   hasSkids=false;
   car={...gridPosition(botCount),id:0,spec:roadCar,carModel:soloCarModel};
   bots=createOpponents(difficulty,{count:botCount});
@@ -388,15 +400,19 @@ function paintSkidMarks(driver){
   }));
   if(driver.lastSkid){
     hasSkids=true;
-    skidCtx.strokeStyle='rgba(20, 23, 20, 0.48)';
-    skidCtx.lineWidth=3.5;
-    skidCtx.lineCap='round';
-    skidCtx.beginPath();
+    const onDeck=basalt && isOverCoastBridge(driver);
+    const pen=onDeck?deckSkids.getContext('2d'):skidCtx;
+    pen.save();
+    if(onDeck)pen.translate(deckSkids.width/2-crossing.x,deckSkids.height/2-crossing.y);
+    pen.strokeStyle='rgba(20, 23, 20, 0.48)';
+    pen.lineWidth=3.5;
+    pen.lineCap='round';
+    pen.beginPath();
     wheels.forEach((wheel,i)=>{
-      skidCtx.moveTo(driver.lastSkid[i].x,driver.lastSkid[i].y);
-      skidCtx.lineTo(wheel.x,wheel.y);
+      pen.moveTo(driver.lastSkid[i].x,driver.lastSkid[i].y);
+      pen.lineTo(wheel.x,wheel.y);
     });
-    skidCtx.stroke();
+    pen.stroke();pen.restore();
   }
   driver.lastSkid=wheels;
 }
@@ -449,19 +465,22 @@ function cueRaceCrowds(now){
 }
 
 const gardenArt=new Image(), groundArt=new Image(), undergrowthArt=new Image(), houseArt=new Image();
-gardenArt.src='./bosque-vila.webp';
+if(!basalt)gardenArt.src='./bosque-vila.webp';
 const raceArt=new Image();
-raceArt.src='./apoio-circuito.webp';
-houseArt.src='./casa-bosque.webp';
-groundArt.src='./bosque-grama.webp';
-undergrowthArt.src='./ground-plants.webp';
+if(!basalt)raceArt.src='./apoio-circuito.webp';
+if(woods){
+  houseArt.src='./casa-bosque.webp';
+  groundArt.src='./bosque-grama.webp';
+  undergrowthArt.src='./ground-plants.webp';
+}
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const terrain=document.createElement('canvas');
 terrain.width=W;terrain.height=H;
 const terrainCtx=terrain.getContext('2d',{alpha:false});
 terrainCtx.imageSmoothingQuality='high';
-const originalPark=parkLayout();
-const forest=growForest(originalPark);
+const streamMotion=basalt?basaltSurf:createStreamMotion(serpentina);
+const originalPark=woods?parkLayout():[];
+const forest=woods?growForest(originalPark):[];
 const scenery=originalPark.filter(([kind])=>species[kind]>=4);
 const forestReveal=shadowCanvas(144);
 const woodedPark=scenery.filter(([kind,x,y])=>
@@ -470,29 +489,45 @@ const woodedPark=scenery.filter(([kind,x,y])=>
 const activePark=scenery.filter(item=>!woodedPark.includes(item));
 let forestRevealTiles,nearbyTreeTrunks;
 let objectShadows, grandstand, facilityArt, finishStandIdle, ready=false;
-const artReady=Promise.allSettled([gardenArt,groundArt,undergrowthArt,houseArt,raceArt].map(image=>image.decode()));
+const sceneryImages=basalt?[coastVenueAtlas,coastArt,coastCliffs]:serpentina?[gardenArt,raceArt,...canyonImages]:[gardenArt,groundArt,undergrowthArt,houseArt,raceArt];
+const artReady=Promise.allSettled(sceneryImages.map(image=>image.decode()));
 async function prepareScenery(){
   await artReady;
   const yieldToBrowser=()=>new Promise(resolve=>setTimeout(resolve,0));
   const meadow=groundArt.naturalWidth ? meadowMaterial(groundArt) : null;
   await yieldToBrowser();
-  paintMeadow(terrainCtx,0,0,W,H,scenery,meadow,undergrowthArt);
+  const paintCanyonProps=serpentina?await prepareCanyonGround(terrainCtx):null;
+  if(basalt){
+    prepareCoastSiteArt();
+    grandstand=prepareCoastSupporters();
+    await prepareCoast(terrainCtx);
+  }
+  if(woods)paintMeadow(terrainCtx,0,0,W,H,scenery,meadow,undergrowthArt);
   await yieldToBrowser();
   paintAccessRoutes(terrainCtx);
   paintCircuit(terrainCtx,Array.from({length:opponentPaint.length+1},(_,slot)=>gridPosition(slot)));
+  if(basalt)paintCoastApproach(terrainCtx);
+  if(paintCanyonProps)paintCanyonProps();
   for(const facility of raceFacilities) paintFacilityGround(terrainCtx,facility);
+  paintGrandstandShadows(terrainCtx);
+  if(serpentina){paintFinishShelters(terrainCtx);releaseCanyonShadowMasks();}
   paintTrackBarriers(terrainCtx);
   if(gardenArt.naturalWidth){
-    objectShadows=buildObjectShadows(gardenArt);
-    await yieldToBrowser();
     grandstand=prepareGrandstand(gardenArt);
-    paintObjectShadows(terrainCtx,objectShadows,scenery);
-    await yieldToBrowser();
-    forestRevealTiles=await bakeForest(gardenArt,forest,terrainCtx,objectShadows,woodedPark,houseArt);
-    nearbyTreeTrunks=indexTreeTrunks(scenery,forest,objectShadows);
+    if(woods){
+      objectShadows=buildObjectShadows(gardenArt,houseArt);
+      paintObjectShadows(terrainCtx,objectShadows,scenery);
+      await yieldToBrowser();
+      forestRevealTiles=await bakeForest(gardenArt,forest,terrainCtx,objectShadows,woodedPark,houseArt);
+      nearbyTreeTrunks=indexTreeTrunks(scenery,forest,objectShadows);
+    }
   }
+  if(serpentina) nearbyTreeTrunks=canyonColliders;
+  if(basalt)nearbyTreeTrunks=coastColliders;
+  waterBarriers();
+  streamMotion.prepare(terrainCtx);
   facilityArt=prepareFacilityArt(raceArt);
-  finishStandIdle=prepareFinishStand();
+  if(!basalt)finishStandIdle=prepareFinishStand();
 }
 let scale=1;
 function resizeView(){
@@ -526,12 +561,13 @@ const mapYOffset=(overview.height-mapScale*(minY+maxY))/2;
 const mapBackground=overview.getContext('2d');
 mapBackground.setTransform(mapScale,0,0,mapScale,mapXOffset,mapYOffset);
 mapBackground.lineJoin='round';
-mapBackground.lineWidth=75;
+mapBackground.lineWidth=!woods?3.2/mapScale:75;
 mapBackground.strokeStyle='#152d2c';
 mapBackground.stroke(TRACK.path);
-mapBackground.lineWidth=39;
+mapBackground.lineWidth=!woods?1.75/mapScale:39;
 mapBackground.strokeStyle='#ece4ba';
 mapBackground.stroke(TRACK.path);
+if(basalt)paintCoastMapBridge(mapBackground,mapScale);
 mapBackground.fillStyle='#ecc775';
 mapBackground.fillRect(grid.x-22,grid.y-56,44,112);
 
@@ -595,6 +631,12 @@ function draw(now,dt){
   // A linear filter is sufficient for the scrolling ground at this scale.
   ctx.imageSmoothingQuality='low';
   ctx.drawImage(terrain,left,top,width,height,0,0,canvas.width,canvas.height);
+  if(serpentina && scale>1){
+    ctx.setTransform(scale,0,0,scale,-left*scale,-top*scale);
+    ctx.imageSmoothingQuality='medium';
+    paintCanyonRockDetails(ctx,left,top,width,height);
+    ctx.setTransform(1,0,0,1,0,0);
+  }
   if(forestRevealTiles && Math.abs(target.lane)>=TRACK.halfWidth*2-24){
     ctx.setTransform(scale,0,0,scale,-left*scale,-top*scale);
     revealForestFloor(ctx,forestRevealTiles,target,forestReveal);
@@ -603,13 +645,14 @@ function draw(now,dt){
   if(hasSkids) ctx.drawImage(skidCanvas,left,top,width,height,0,0,canvas.width,canvas.height);
   ctx.imageSmoothingQuality='medium';
   ctx.setTransform(scale,0,0,scale,-left*scale,-top*scale);
+  streamMotion.paint(ctx,now,left,top,width,height,reducedMotion.matches);
   for(const f of raceFacilities){
     const reach=Math.max(f.width,f.depth)*.7;
     if(f.x+reach<left || f.y+reach<top || f.x-reach>left+width || f.y-reach>top+height) continue;
     if(f===terrace){
       paintNorthTerrace(ctx,crowdMotion(northCrowd,now,reducedMotion.matches),grandstand);
     }else{
-      paintFacilityArt(ctx,f,facilityArt);
+      paintFacilityArt(ctx,f,facilityArt,now,reducedMotion.matches);
       if(f===photographer && facilityArt.has(f)) paintCameraFlash(ctx,now,reducedMotion.matches);
     }
   }
@@ -617,14 +660,22 @@ function draw(now,dt){
      finishStand.y+110>top && finishStand.y-110<top+height){
     paintFinishStand(ctx,grandstand,finishStandIdle,crowdMotion(finishCrowd,now,reducedMotion.matches));
   }
+  const bridgeVisible=basalt && Math.abs(listener.x-crossing.x)<width/2+crossing.halfWidth+100 && Math.abs(listener.y-crossing.y)<height/2+crossing.halfSpan+60;
   for(const bot of opponents){
-    if(!isRetired(bot) && bot.x+45>left && bot.x-45<left+width && bot.y+45>top && bot.y-45<top+height) paintCar(ctx,bot);
+    if(!(bridgeVisible && isOverCoastBridge(bot)) && !isRetired(bot) && bot.x+45>left && bot.x-45<left+width && bot.y+45>top && bot.y-45<top+height) paintCar(ctx,bot);
   }
-  if(!isRetired(driver)) paintCar(ctx,driver);
+  if(!(bridgeVisible && isOverCoastBridge(driver)) && !isRetired(driver)){
+    ctx.save();
+    if(driver.recoveryUntil>elapsed)ctx.globalAlpha=.55+.35*Math.cos(elapsed*13);
+    paintCar(ctx,driver);
+    ctx.restore();
+  }
+  if(bridgeVisible)drawCoastCrossing(ctx,[...opponents,driver],elapsed);
   if(objectShadows){
     const objects=activePark.filter(([,x,y,s])=>x+s>left && y+s>top && x-s<left+width && y-s<top+height);
     paintObjects(ctx,gardenArt,objectShadows,objects,reducedMotion.matches?0:now/1000,houseArt,target);
   }
+  if(serpentina) paintCableway(ctx,now,left,top,width,height,reducedMotion.matches);
   onlineRace.drawLabels(ctx,driver,opponents,left,top,width,height);
   drawMap(target,(watchIndex<0?opponents:[driver,...opponents.filter(view=>view!==target)]).filter(view=>!isRetired(view)));
 }
@@ -693,6 +744,11 @@ addEventListener('keydown',event=>{
     return;
   }
   if(done) return;
+  if(key==='r' && !event.repeat && soloActive && !onlineRace.active() && start && elapsed>0){
+    recoverVehicle(car,elapsed);
+    event.preventDefault();
+    return;
+  }
   if(['w','a','s','d','shift'].includes(key)){
     if(key==='w' && !start) launchRequested=true;
     keys[key]=true;

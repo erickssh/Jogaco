@@ -24,6 +24,7 @@ const forestTileSize=384;
 function growForest(park){
   const trees=[], undergrowth=[];
   const roots=new Map();
+  const buildings=park.filter(([kind])=>['pavilion','lodge','lodgeNorth','tent','table'].includes(kind));
   // Warp the planting grid and vary spacing across groves. Only the remote
   // groves overlap heavily; the existing park planting remains in place.
   for(let row=-1;row<=H/27+1;row++){
@@ -68,6 +69,13 @@ function growForest(park){
       }
       const [kind,width,height]=forestStyles[style];
       const item={kind,style,x,y,w:size*width,h:size*height,flip:random()<.5};
+      // Compare the finished canopy with the roof, porch and steps in screen
+      // space so branches cannot emerge from underneath the structure.
+      if(buildings.some(([landmark,px,py,s])=>{
+        const dx=Math.max(0,Math.abs(x-px)-s*(landmark==='pavilion'?.35:.48)-8);
+        const dy=Math.max(0,Math.abs(y-py)-s*.48-8);
+        return (dx/(item.w*.53))**2+(dy/(item.h*.52))**2<1;
+      }))continue;
       if(tree){
         const rootY=y+item.h*.44;
         let crowded=false;

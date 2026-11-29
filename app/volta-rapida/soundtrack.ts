@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Circuit } from "./championship";
+import type { Circuit } from "./circuits";
 import type { Preferences } from "./preferences";
 
 const menuFile = "menu-theme.wav";

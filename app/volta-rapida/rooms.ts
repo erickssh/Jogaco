@@ -6,7 +6,7 @@ import { supabaseBrowser } from "@/lib/supabase";
 
 export const playerLimit = 4;
 export type Access = "publica" | "privada";
-export type PublicRoom = { code: string; host: string; seats: number; racing: boolean };
+export type PublicRoom = { code: string; host: string; seats: number; racing: boolean; circuitId?: string };
 
 const newCode = /^[rp][a-f0-9]{24}$/;
 const legacyCode = /^[a-z0-9]{16}$/;

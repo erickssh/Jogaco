@@ -1,18 +1,7 @@
-export type Circuit = {
-  id: string;
-  name: string;
-  available: boolean;
-  music?: { file: string; gain: number };
-};
+import { circuits } from "./circuits";
+
 export type StageResult = { driver: string; place: number };
 export const seasonLengths = [2, 3, 4, 5, 6, 7, 8] as const;
-export const forestCircuit: Circuit = {
-  id: "bosque",
-  name: "Whispering Woods",
-  available: true,
-  music: { file: "bosque-theme.wav", gain: .52 },
-};
-export const circuits: readonly Circuit[] = [forestCircuit];
 export const pointsByPlace = [25, 18, 15, 12, 10, 8, 6, 4] as const;
 
 export function championshipCalendar(count: number, catalog = circuits) {

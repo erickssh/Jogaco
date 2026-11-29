@@ -5,10 +5,48 @@ const path=require('node:path');
 const vm=require('node:vm');
 
 const gameRoot=path.join(__dirname,'../public/volta-rapida');
-const source=['car-models','circuit','vehicle','race'].map(name=>readFileSync(path.join(gameRoot,name+'.js'),'utf8')).join('\n');
-const game=vm.runInNewContext(source+
-  '\n;({TRACK,makeCircuit,tangentBends,makeCourseRunoff,timingGates,raceLaps,gateCount,gateSpacing,startDistance,trackBarriers,runoffBarriers,gridPosition,racePoint,keepOutsideRails,resolveRailContacts,resolveRaceEnvironment,updateRacePosition,advanceRaceGates,recordPassage,updateIntervals,carContact,driveCar,roadCar})',
-  {Path2D:class{moveTo(){} lineTo(){} arc(){} closePath(){}}});
+const source=['course-settings','car-models','basalt-course','circuit','vehicle','race','park'].map(name=>readFileSync(path.join(gameRoot,name+'.js'),'utf8')).join('\n');
+function loadCircuit(id){
+  return vm.runInNewContext(source+
+  '\n;({TRACK,crossing,drivingLane,recoverVehicle,makeCircuit,tangentBends,makeCourseRunoff,timingGates,raceLaps,gateCount,gateSpacing,startDistance,trackBarriers,runoffBarriers,gridPosition,racePoint,keepOutsideRails,resolveRailContacts,resolveRaceEnvironment,updateRacePosition,advanceRaceGates,advanceRacers,recordPassage,updateIntervals,carContact,driveCar,roadCar,difficultySettings,createOpponents,opponentControls})',
+  {location:{search:'?circuit='+id},Path2D:class{moveTo(){} lineTo(){} arc(){} closePath(){}}});
+}
+const game=loadCircuit('bosque');
+
+test('Basalt Coast keeps the approved bridge branches independent',()=>{
+  const g=loadCircuit('basalto'),b=g.crossing;
+  assert.equal(g.raceLaps,3);
+  assert(Math.abs(g.TRACK.length/loadCircuit('serpentina').TRACK.length-1.02)<1e-8);
+  const at=(progress,lane=0)=>({...g.gridPosition(0),...g.racePoint(progress,lane),progress,lane,
+    routeGate:Math.floor(progress/g.gateSpacing),vx:0,vy:0});
+  const upper=at(b.deck),lower=at(b.under);
+  assert(Math.hypot(upper.x-lower.x,upper.y-lower.y)<1e-5);
+  const poses=[upper.x,upper.y,lower.x,lower.y];
+  lower.vx=300;upper.vy=-260;
+  g.carContact(upper,lower);
+  assert.deepEqual([upper.x,upper.y,lower.x,lower.y],poses);
+  assert.equal(upper.vy,-260);assert.equal(lower.vx,300);
+  for(const progress of [b.deck,b.under]){
+    const driver=at(progress-240,42);
+    for(let step=-237;step<=240;step+=3){
+      const prev={...driver},next=g.racePoint(progress+step,42);
+      Object.assign(driver,next);
+      g.resolveRaceEnvironment(driver,prev.x,prev.y);
+      g.updateRacePosition(driver,prev.x,prev.y,60+step/300,1/100);
+      assert(Math.hypot(driver.x-next.x,driver.y-next.y)<1e-4,'crosses the other road and both its barriers');
+      assert(Math.abs(driver.lane-42)<.1 && Math.abs(driver.progress-progress-step)<1);
+    }
+    const driverAtRail=at(progress);
+    const old={...driverAtRail},next=g.racePoint(progress,350);
+    Object.assign(driverAtRail,next);
+    g.resolveRaceEnvironment(driverAtRail,old.x,old.y);
+    const limit=Math.abs(g.drivingLane(driverAtRail));
+    assert(limit>45 && limit<(progress===b.deck?90:175),'cannot switch levels via the verge');
+    assert(g.recoverVehicle(driverAtRail,9));
+    assert(Math.hypot(driverAtRail.x-b.x,driverAtRail.y-b.y)<1e-5);
+    assert.equal(driverAtRail.progress,progress);
+  }
+});
 
 function move(car,point,time){
   const {x,y}=car;
@@ -43,7 +81,7 @@ test('The two walls hug the marked inside edges, with no wall on the opposite si
 });
 
 test('Both walls stop high speed cuts while the car is still on asphalt',()=>{
-  const {TRACK,trackBarriers}=game;
+  const {TRACK,trackBarriers,roadCar}=game;
   for(const points of trackBarriers.paths){
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i];
@@ -52,7 +90,7 @@ test('Both walls stop high speed cuts while the car is still on asphalt',()=>{
         const x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;
         const nx=(a.y-b.y)/length,ny=(b.x-a.x)/length;
         const oldX=x+nx*32,oldY=y+ny*32;
-        const car={x:x-nx*48,y:y-ny*48,a:Math.atan2(-ny,-nx),vx:-410*nx,vy:-410*ny};
+        const car={x:x-nx*48,y:y-ny*48,a:Math.atan2(-ny,-nx),vx:-roadCar.topSpeed*nx,vy:-roadCar.topSpeed*ny};
         const heading=car.a;
         game.keepOutsideRails(car,oldX,oldY);
         assert((car.x-x)*nx+(car.y-y)*ny>0,'sweep prevents tunneling');
@@ -90,7 +128,7 @@ test('The invisible boundaries form two closed, nonintersecting loops off asphal
 });
 
 test('Both invisible boundaries stop full speed contact and swept displacements',()=>{
-  const {runoffBarriers}=game;
+  const {runoffBarriers,roadCar}=game;
   for(const [side,points] of runoffBarriers.paths.entries()){
     for(const i of [...points.keys()].filter(i=>i%11===0 || i===points.length-1)){
       const a=points[i],b=points[(i+1)%points.length];
@@ -100,10 +138,10 @@ test('Both invisible boundaries stop full speed contact and swept displacements'
       const nx=sign*(a.y-b.y)/length,ny=sign*(b.x-a.x)/length;
       for(const target of [18,-45]){
         const oldX=x+nx*29,oldY=y+ny*29;
-        const car={x:x+nx*target,y:y+ny*target,a:Math.atan2(-ny,-nx),vx:-410*nx,vy:-410*ny};
+        const car={x:x+nx*target,y:y+ny*target,a:Math.atan2(-ny,-nx),vx:-roadCar.topSpeed*nx,vy:-roadCar.topSpeed*ny};
         game.resolveRailContacts(car,oldX,oldY,runoffBarriers);
         assert((car.x-x)*nx+(car.y-y)*ny>0,'car stays on the road side of the invisible boundary');
-        assert(Math.hypot(car.vx,car.vy)<410,'impact reduces speed');
+        assert(Math.hypot(car.vx,car.vy)<roadCar.topSpeed,'impact reduces speed');
       }
     }
   }
@@ -298,7 +336,8 @@ test('Lap and finish times use the fraction of the tick when the car crosses',()
     assert(Math.abs(car.lapEndedAt-(20*lap+.01))<1e-8);
     assert(Math.abs(car.lastLapTime-(lap===1?20.01:20))<1e-8);
   }
-  assert(Math.abs(car.finishedAt-60.01)<1e-8);
+  assert.equal(game.raceLaps,5);
+  assert(Math.abs(car.finishedAt-100.01)<1e-8);
 });
 
 test('All eight staggered grid slots leave clearance for the largest cars',()=>{
@@ -338,4 +377,107 @@ test('Every model pair makes contact at its own bumper and side dimensions',()=>
       }
     }
   }
+});
+
+test('Serpentina keeps the alternated returns separate and counts a full lap through the runoff',()=>{
+  const canyon=loadCircuit('serpentina');
+  const {TRACK,trackBarriers,runoffBarriers}=canyon;
+  assert.equal(TRACK.arcs.length,27);
+  assert.equal(trackBarriers.paths.length,3);
+  assert.equal(runoffBarriers.paths.length,2);
+  for(const wall of runoffBarriers.paths){
+    for(let i=0;i<wall.length;i++){
+      const a=wall[i],b=wall[(i+1)%wall.length];
+      const offset=Math.abs(TRACK.offsetAt((a.x+b.x)/2,(a.y+b.y)/2));
+      assert(offset>TRACK.halfWidth && offset<=TRACK.halfWidth*2+.02);
+      assert([...runoffBarriers.nearby(a.x,a.y,b.x,b.y,0)].some(edge=>edge.a===a && edge.b===b));
+    }
+  }
+  function follow(car,from,to,runoff=false){
+    for(let s=from;s<=to;s+=4){
+      const lane=runoff?120*Math.max(0,Math.min(1,(s-TRACK.length+160)/120)):0;
+      const next=canyon.racePoint(s,lane),{x,y}=car;
+      car.x=next.x;car.y=next.y;
+      canyon.updateRacePosition(car,x,y,Math.max(0,s)/300,1/60);
+    }
+  }
+  const driver=canyon.gridPosition(0);
+  follow(driver,-28,TRACK.length+8,true);
+  assert.equal(driver.checkpoint,canyon.gateCount);
+  assert(driver.lastLapTime>0);
+  for(const [approach,exit] of [[.29,.50],[.50,.68],[.68,.87]]){
+    const cut=canyon.gridPosition(0);
+    follow(cut,-28,TRACK.length*approach);
+    follow(cut,TRACK.length*exit,TRACK.length+8);
+    assert.equal(cut.checkpoint,0);
+  }
+});
+
+test('Top speed is shared on hard, with the original caps for medium and easy and the same steering at a given road speed',()=>{
+  const {roadCar,difficultySettings,driveCar}=game;
+  assert.equal(roadCar.topSpeed,574);
+  assert.equal(difficultySettings.dificil.topSpeed,roadCar.topSpeed);
+  assert.equal(difficultySettings.medio.topSpeed,roadCar.topSpeed*.97);
+  assert.equal(difficultySettings.facil.topSpeed,roadCar.topSpeed*.94);
+  const dt=1/60;
+  for(const speed of [180,410,roadCar.topSpeed]){
+    const car={...game.gridPosition(0),a:0,vx:speed,vy:0,lane:0,spec:roadCar};
+    driveCar(car,{throttle:1,steer:1,drift:false},dt);
+    const previousSteering=1.94-1.12*Math.min(1,speed/410);
+    assert(Math.abs(car.a-previousSteering*dt)<1e-12);
+    assert(Math.hypot(car.vx,car.vy)<=roadCar.topSpeed+1e-9);
+  }
+});
+
+test('Bots hold their steering while being overtaken and only slow for a car ahead in their lane',()=>{
+  for(const level of ['facil','medio','dificil']){
+    const driver=game.createOpponents(level,{count:1})[0];
+    const path=game.racePoint(305,0);
+    const bot={...driver,...path,progress:305,lane:0,vx:390*Math.cos(path.a),vy:390*Math.sin(path.a)};
+    const clear=game.opponentControls({...bot},[],8);
+    for(const lane of [-29,0,29]){
+      const challenger={id:0,progress:bot.progress-24,lane,speed:game.roadCar.topSpeed};
+      const trailing=game.opponentControls({...bot},[challenger],8);
+      assert.deepEqual(trailing,clear);
+      const alongside=game.opponentControls({...bot},[{...challenger,progress:bot.progress}],8);
+      assert.deepEqual(alongside,clear);
+    }
+    const slowCar={id:0,progress:bot.progress+70,lane:bot.lane,speed:125};
+    const following=game.opponentControls({...bot},[slowCar],8);
+    assert(following.throttle<clear.throttle);
+    assert.equal(following.steer,clear.steer);
+    assert.equal(following.drift,clear.drift);
+  }
+});
+
+test('Four bumper-to-bumper bots clear a parked player with ordinary driving inputs',()=>{
+  for(const course of [game,loadCircuit('serpentina')]){
+    const progress=330,lane=28;
+    function place(driver,distance){
+      return Object.assign(driver,course.racePoint(distance,lane),{lane,progress:distance,standing:distance,
+        routeGate:Math.floor(distance/course.gateSpacing),vx:0,vy:0,startLane:lane});
+    }
+    const parked=place({...course.gridPosition(0),spec:course.roadCar,id:8},progress);
+    const bots=course.createOpponents('dificil',{count:4});
+    bots.forEach((bot,i)=>place(bot,progress-(i+1)*56));
+    const field=[parked,...bots];
+    const idle=()=>({throttle:0,steer:0,drift:false});
+    for(let frame=0;frame<60*22 && bots.some(bot=>bot.progress<progress+80);frame++){
+      course.advanceRacers(field,idle,1/60,8+frame/60);
+      // Even a completely immovable obstacle must be passable.
+      place(parked,progress);
+    }
+    assert(bots.every(bot=>bot.progress>=progress+80));
+  }
+});
+
+test('A rear tap dissipates relative speed without a fixed repeated penalty',()=>{
+  const follower={x:0,y:0,a:0,vx:330,vy:0},leader={x:52,y:0,a:0,vx:300,vy:0};
+  game.carContact(follower,leader);
+  assert(follower.vx>310 && follower.vx<330);
+  assert(leader.vx>298 && leader.vx<300);
+  assert(330-follower.vx>300-leader.vx);
+  Object.assign(follower,{x:0,vx:300});leader.vx=300;
+  game.carContact(follower,leader);
+  assert.equal(follower.vx,300);assert.equal(leader.vx,300);
 });

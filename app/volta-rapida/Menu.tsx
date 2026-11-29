@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { championshipCalendar, forestCircuit, pointsByPlace, seasonLengths } from "./championship";
+import { championshipCalendar, pointsByPlace, seasonLengths } from "./championship";
 import { accessForCode, cleanCode, playerLimit, type Access, type PublicRoom } from "./rooms";
 import { LanguageSelect, Settings } from "./Settings";
 import { CarPicker } from "./CarPicker";
+import { CircuitPicker, CircuitPreview } from "./CircuitPicker";
+import { findCircuit } from "./circuits";
 import type { Preferences } from "./preferences";
 import { text, type MessageKey } from "../../public/volta-rapida/i18n";
 import styles from "./racer.module.css";
@@ -15,6 +17,9 @@ export type MenuScreen = "main" | "single" | "quick" | "career" | "online" | "cr
 
 type Props = {
   screen: MenuScreen;
+  circuitId: string;
+  circuitReady: boolean;
+  selectCircuit: (id:string)=>void;
   shown: boolean;
   navigate: (screen: MenuScreen) => void;
   invite: string;
@@ -53,18 +58,18 @@ function Choice({ title, children, onClick }: { title:string; children?:ReactNod
 
 type MenuControls = Pick<Props,"preferences"|"update"|"expanded"|"toggleFullscreen">;
 
-export function MenuHeader({preferences,update,expanded,toggleFullscreen,home=false}:MenuControls & {home?:boolean}) {
+export function MenuHeader({preferences,update,expanded,toggleFullscreen}:MenuControls) {
   const t=(key:MessageKey, values?: Record<string, number>)=>text(preferences.language,key,values);
-  const musicEnabled=!preferences.musicMuted && !preferences.muted;
+  const musicEnabled=!preferences.musicMuted;
   return <header className={styles.menuHeader}>
     <img src="/volta-rapida/overdrive-mark.webp" alt="Overdrive" width="1080" height="720"/>
     <div className={styles.headerActions}>
-      {home && <button type="button" className={styles.musicButton} aria-pressed={musicEnabled}
+      <button type="button" className={styles.musicButton} aria-pressed={musicEnabled}
         aria-label={musicEnabled?t("musicOn"):t("musicOff")}
         title={musicEnabled?t("muteMusic"):t("enableMusic")}
-        disabled={preferences.muted} onClick={()=>update({musicMuted:!preferences.musicMuted})}>
+        onClick={()=>update({musicMuted:!preferences.musicMuted})}>
         <span aria-hidden="true">♫</span>
-      </button>}
+      </button>
       <button type="button" className={styles.secondary} aria-pressed={expanded} onClick={toggleFullscreen}>
         <span aria-hidden="true">⛶</span> {expanded?t("fullscreenOff"):t("fullscreenOn")}
       </button>
@@ -73,7 +78,7 @@ export function MenuHeader({preferences,update,expanded,toggleFullscreen,home=fa
 }
 
 export function Menu({
-  screen,shown,navigate,invite,onlineAvailable,rooms,directoryStatus,pending,starting,parkedRace,notice,onRace,onRoom,...controls
+  screen,shown,circuitId,circuitReady,selectCircuit,navigate,invite,onlineAvailable,rooms,directoryStatus,pending,starting,parkedRace,notice,onRace,onRoom,...controls
 }:Props) {
   const title=useRef<HTMLElement>(null);
   const {preferences,update}=controls;
@@ -92,6 +97,8 @@ export function Menu({
   const joinAccess=accessForCode(cleanCode(code));
   const panel=panels[screen];
   const canJoinPublic=rooms.some(room=>room.code===selectedRoom && !room.racing && room.seats<playerLimit);
+  const trackPicker=<CircuitPicker title={t("circuit")} language={preferences.language} value={circuitId}
+    disabled={parkedRace || pending || starting} onChange={selectCircuit}/>;
   const picker=<CarPicker title={t("chooseCar")} value={carModel} onChange={setCarModel}/>;
 
   useEffect(() => { if (shown) title.current?.focus({preventScroll:true}); }, [screen,shown]);
@@ -102,7 +109,7 @@ export function Menu({
   }
 
   return <div className={styles.menuShell} lang={preferences.language} data-screen={screen}>
-    <MenuHeader {...controls} home={screen==="main"}/>
+    <MenuHeader {...controls}/>
     <div className={styles.menuLayout}>
       <section key={screen} className={styles.menuPanel} data-main={screen==="main"} aria-label={t(screen)}
         tabIndex={-1} ref={title}>
@@ -119,10 +126,11 @@ export function Menu({
           <Choice title={t("career")} onClick={()=>navigate("career")}>{t("careerHint")}</Choice>
         </div>}
         {screen==="quick" && <form className={styles.menuStack} onSubmit={event=>{event.preventDefault();onRace(difficulty,bots,carModel);}}>
-          <p className={styles.detail}>{forestCircuit.name} <span aria-hidden="true">·</span> {t("laps")}</p>
+          <p className={styles.detail}>{t("laps",{count:findCircuit(circuitId).laps})}</p>
           <div className={styles.quickLayout}>
             <div className={styles.menuStack}>
-              <label className={styles.field}>{t("botCount")}<select value={bots} onChange={event=>setBots(Number(event.target.value))}>
+              {trackPicker}
+              <label className={styles.field}>{t("botCount")}<select aria-label={t("botCount")} value={bots} onChange={event=>setBots(Number(event.target.value))}>
                 {Array.from({length:8},(_,count)=><option value={count} key={count}>{count===0?t("clearTrack"):count===1?t("oneBot"):t("manyBots",{n:count})}</option>)}
               </select></label>
               <fieldset className={styles.fieldset} disabled={bots===0}>
@@ -135,17 +143,18 @@ export function Menu({
             </div>
             {picker}
           </div>
-          <button className={styles.primary} type="submit" disabled={starting || !carModel}>
-            {starting?t("preparing"):t("goToTrack")}
+          <button className={styles.primary} type="submit" disabled={starting || !circuitReady || !carModel}>
+            {starting?t("preparing"):!circuitReady?t("loadingCircuit"):t("goToTrack")}
           </button>
         </form>}
         {screen==="career" && <div className={styles.menuStack}>
           <p className={styles.detail}>{t("scoringHint")}</p>
-          <label className={styles.field}>{t("rounds")}<select value={stages} onChange={event=>setStages(Number(event.target.value))}>
+          <label className={styles.field}>{t("rounds")}<select aria-label={t("rounds")} value={stages} onChange={event=>setStages(Number(event.target.value))}>
             {seasonLengths.map(count=><option key={count}>{count}</option>)}
           </select></label>
           <ol className={styles.calendar}>{calendar.map(stage=><li key={stage.number}>
-            <span>{stage.number}. {stage.circuit?.name ?? t("trackTba")}</span>
+            {stage.circuit && <CircuitPreview circuit={stage.circuit}/>}
+            <span className={styles.stageName}>{stage.number}. {stage.circuit ? t(stage.circuit.nameKey) : t("trackTba")}</span>
             <span>{stage.circuit ? t("available") : t("comingSoon")}</span>
           </li>)}</ol>
           <details className={styles.scoring}><summary>{t("scoring")}</summary><p>{pointsByPlace.map((score,i)=>
@@ -163,6 +172,7 @@ export function Menu({
           event.preventDefault();
           onRoom({name,password,code:"",access,host:true,carModel});
         }}>
+          {trackPicker}
           <label className={styles.field}>{t("yourName")}<input value={name} maxLength={24} onChange={event=>setName(event.target.value)} autoComplete="nickname"/></label>
           <fieldset className={styles.fieldset}>
             <legend>{t("roomAccess")}</legend>
@@ -185,11 +195,11 @@ export function Menu({
             event.preventDefault();
             onRoom({name,password:"",code:selectedRoom,access:"publica",host:false,carModel});
           }}>
-            <label className={styles.field}>{t("publicRooms")}<select value={selectedRoom} onChange={event=>setSelectedRoom(event.target.value)}>
+            <label className={styles.field}>{t("publicRooms")}<select aria-label={t("publicRooms")} value={selectedRoom} onChange={event=>setSelectedRoom(event.target.value)}>
               <option value="">{directoryStatus==="loading"?t("findingRooms"):directoryStatus==="lost"?t("listUnavailable"):
                 rooms.length?t("pickRoom"):t("noRooms")}</option>
               {rooms.map(room=><option key={room.code} value={room.code} disabled={room.racing || room.seats>=playerLimit}>
-                {room.host} · {room.seats}/{playerLimit}{room.racing?" · "+t("racing"):room.seats>=playerLimit?" · "+t("full"):""}
+                {room.host} · {t(findCircuit(room.circuitId).nameKey)} · {room.seats}/{playerLimit}{room.racing?" · "+t("racing"):room.seats>=playerLimit?" · "+t("full"):""}
               </option>)}
             </select></label>
             <button className={styles.secondary} type="submit" disabled={pending || !canJoinPublic || !carModel}>{t("joinPublic")}</button>

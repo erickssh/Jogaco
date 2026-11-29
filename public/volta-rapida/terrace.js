@@ -55,7 +55,7 @@ function paintSpectatorHair(ctx,fan,column) {
 
 function paintTerraceFan(ctx,stand,row,column,x,y,motion) {
   const head=capOrder[(column+3*row)%capOrder.length];
-  const fan=grandstandFans[head];
+  const fan=(stand.people??grandstandFans)[head];
   const delay=(column%8)*.037+row*.05+Math.floor(column/8)*.065;
   const age=motion.age-delay;
   const settle=1.05+(row+column)%5*.095;
@@ -89,7 +89,7 @@ function paintTerraceFan(ctx,stand,row,column,x,y,motion) {
     ctx.restore();
   }
   if((column+row*2)%4===1) paintSpectatorHair(ctx,fan,column);
-  else ctx.drawImage(stand.heads[head],-16,-16);
+  else ctx.drawImage(stand.heads[head],-16,-16,32,32);
   ctx.restore();
 }
 
@@ -124,6 +124,7 @@ function drawNorthTerrace(ctx,motion,stand) {
 
 let northTerraceLayer;
 function paintNorthTerrace(ctx,motion,stand) {
+  if(basalt){paintCoastStand(ctx,terrace,motion,stand);return;}
   if(!northTerraceLayer){
     const canvas=document.createElement('canvas');
     canvas.width=440;
@@ -155,6 +156,19 @@ const finishStand={x:grid.x,y:grid.y-292,width:594,depth:181,rows:5,sections:3,s
 function insideFinishStand(x,y,margin) {
   return Math.abs(x-finishStand.x)<finishStand.width/2+margin &&
     Math.abs(y-finishStand.y)<finishStand.depth/2+margin;
+}
+
+function paintGrandstandShadows(ctx){
+  if(basalt){paintCoastSite(ctx,finishStand,true);return;}
+  const {x,y,width,depth}=finishStand;
+  ctx.save();
+  ctx.translate(x,y);
+  paintStructureShadow(ctx,[roofFootprint(-width/2,-depth/2,width/2,depth/2,72,16)]);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(terrace.x,terrace.y);ctx.rotate(terrace.angle);
+  paintStructureShadow(ctx,[roofFootprint(-104,-80,100,43,49,12)],terrace.angle);
+  ctx.restore();
 }
 
 function paintFinishDeck(ctx) {
@@ -210,6 +224,7 @@ function prepareFinishStand(){
 }
 
 function paintFinishStand(ctx,stand,layers,motion) {
+  if(basalt){paintCoastStand(ctx,finishStand,motion,stand);return;}
   const {deck,fans,width,height}=layers;
   const tick=Math.floor(motion.clock*(motion.age<0?18:36));
   if(stand && (layers.clock!==tick || (motion.clock===0 && layers.age!==motion.age))){

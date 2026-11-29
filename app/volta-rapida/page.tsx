@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Racer } from "./Racer";
+import { playableCircuits } from "./circuits";
 
 export const metadata: Metadata = {
   title: "Overdrive — Jogaço",
-  description: "Corra no circuito Whispering Woods contra a máquina ou com amigos.",
+  description: "Corra em Whispering Woods, Serpentina e Costa de Basalto contra a máquina ou com amigos.",
 };
 
-export default async function RacerPage({ searchParams }: { searchParams: Promise<{ sala?: string; play?: string }> }) {
-  const { sala, play } = await searchParams;
+export default async function RacerPage({ searchParams }: { searchParams: Promise<{ sala?: string; play?: string; circuit?: string }> }) {
+  const { sala, play, circuit } = await searchParams;
+  const initialCircuit = playableCircuits.find(track=>track.id===circuit)?.id;
   const invite = typeof sala === "string" ? sala : "";
-  if (play === "1") return <Racer invite={invite} standalone />;
+  if (play === "1") return <Racer invite={invite} initialCircuit={initialCircuit} standalone />;
   return (
     <div className="game-page">
       <Link className="back" href="/">← Todos os jogos</Link>

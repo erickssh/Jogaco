@@ -9,6 +9,7 @@ const landmarks = [
   ['rocks',1300,2205,56],['rocks',1290,1260,50]
 ];
 function streamY(x) {
+  if(serpentina) return 1150+160*Math.sin(x/580)+60*Math.cos(x/277);
   return 1610 + 95*Math.sin(x/322) + 43*Math.sin(x/161);
 }
 function streamHalf(x) { return 29 + 7*Math.cos(x/176); }
@@ -88,8 +89,11 @@ function paintMeadow(ctx, left, top, width, height, objects, meadow, art) {
   waterBand(ctx,left,left+width,9,0,'#67844d');
   waterBand(ctx,left,left+width,4,0,'#d1bf83');
   waterBand(ctx,left,left+width,0,0,'#7cc4aa');
-  waterBand(ctx,left,left+width,-6,0,'#55ae9e');
-  waterBand(ctx,left,left+width,-16,0,'#469e96');
+  ctx.save();
+  ctx.clip();
+  paintWoodlandWater(ctx,left,width);
+  ctx.restore();
+  streamMotion.captureBed(ctx);
   footbridge(ctx,1700);
   for(let x=45;x<width;x+=57){
     const side = Math.sin(x*2.2)>0 ? 1 : -1;

@@ -7,4 +7,4 @@
 - `cheer-small.wav` e `cheer-wide.wav` — [Hurray](https://commons.wikimedia.org/wiki/File:Hurray.ogg) e [Clapping hurray](https://commons.wikimedia.org/wiki/File:Clapping_hurray.ogg), de starlite / Zack and friends, domínio público. Trechos filtrados, editados em mono e com ajuste de nível.
 - `handbrake.wav` — [Nissan Maxima handbrake turn](https://freesound.org/people/audible-edge/sounds/71741/), de audible-edge, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Trecho recortado, filtrado e nivelado a partir da prévia aprovada.
 
-Os sinais de largada são sintetizados pelo jogo. As faixas do menu (`menu-theme.wav`) e de Whispering Woods (`bosque-theme.wav`) são composições originais do Overdrive.
+Os sinais de largada são sintetizados pelo jogo. As faixas do menu (`menu-theme.wav`), de Whispering Woods (`bosque-theme.wav`) e de Serpentina (`serpentina-theme.wav`) são composições originais do Overdrive. A Costa de Basalto usa “Maré de Colunas” (`basalt-coast.wav`), também composta para o jogo.

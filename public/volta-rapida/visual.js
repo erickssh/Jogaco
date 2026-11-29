@@ -1,6 +1,49 @@
 // World-space direction opposite the sun in the upper-left.
 const SUN_SHADOW = { x: .86, y: 1, color: '#213322' };
 
+// Each vertex records a point on the ground and the height above it.
+// Rotate the sunlight into object space so rotating a building never rotates the sun.
+function structureShadowPath(volumes, angle=0, openRoofs=[]) {
+  const cos=Math.cos(angle),sin=Math.sin(angle);
+  const dx=SUN_SHADOW.x*cos+SUN_SHADOW.y*sin,dy=SUN_SHADOW.y*cos-SUN_SHADOW.x*sin;
+  const outline=new Path2D();
+  function face(points){
+    let area=0;
+    for(let i=0;i<points.length;i++){
+      const a=points[i],b=points[(i+1)%points.length];
+      area+=a[0]*b[1]-b[0]*a[1];
+    }
+    if(area<0) points=points.slice().reverse();
+    outline.moveTo(...points[0]);
+    for(let i=1;i<points.length;i++)outline.lineTo(...points[i]);
+    outline.closePath();
+  }
+  for(const volume of volumes){
+    const foot=volume.map(([x,y])=>[x,y]);
+    const top=volume.map(([x,y,h])=>[x+dx*h,y+dy*h]);
+    face(top);
+    for(let i=0;i<foot.length;i++){
+      const j=(i+1)%foot.length;
+      face([foot[i],foot[j],top[j],top[i]]);
+    }
+  }
+  for(const roof of openRoofs)face(roof.map(([x,y,h])=>[x+dx*h,y+dy*h]));
+  return outline;
+}
+function paintStructureShadow(ctx, volumes, angle=0, openRoofs=[]) {
+  const outline=structureShadowPath(volumes,angle,openRoofs);
+  ctx.save();
+  // Feather the distant edge just enough to sit on grass or sand at race zoom.
+  ctx.filter='blur(1.4px)';
+  ctx.fillStyle=serpentina?'rgba(83,53,51,.35)':'rgba(29,45,37,.38)';
+  ctx.fill(outline);
+  ctx.restore();
+}
+
+function roofFootprint(left, back, right, front, rearHeight, frontHeight=rearHeight) {
+  return [[left,back,rearHeight],[right,back,rearHeight],[right,front,frontHeight],[left,front,frontHeight]];
+}
+
 function castShadow(ctx, height, silhouette, opacity = .42) {
   ctx.save();
   ctx.translate(SUN_SHADOW.x * height, SUN_SHADOW.y * height);
@@ -76,10 +119,10 @@ function paintCircuit(ctx,startingSlots=[]) {
   strokeTrack('#a5a17c', roadWidth + 5);
   strokeTrack('#ded5ae', roadWidth + 1);
 
-  const asphalt = ctx.createLinearGradient(130, 0, 1060, 700);
-  asphalt.addColorStop(0, '#566062');
-  asphalt.addColorStop(.42, '#51595b');
-  asphalt.addColorStop(1, '#495456');
+  const asphalt = serpentina?ctx.createLinearGradient(0,0,W,H):ctx.createLinearGradient(130,0,1060,700);
+  asphalt.addColorStop(0, serpentina?'#60585d':'#566062');
+  asphalt.addColorStop(.42, serpentina?'#665e61':'#51595b');
+  asphalt.addColorStop(1, serpentina?'#4c4d56':'#495456');
   strokeTrack(asphalt, roadWidth - 4);
 
   // Put the painted kerbs just inside the playable circuit.
@@ -104,7 +147,7 @@ function paintCircuit(ctx,startingSlots=[]) {
     ctx.lineWidth = 6;
     ctx.strokeStyle = '#e7d9b7';
     ctx.stroke(kerbs);
-    ctx.strokeStyle = '#c25d46';
+    ctx.strokeStyle = basalt?'#cb844c':serpentina?'#268077':'#c25d46';
     ctx.setLineDash([11, 11]);
     ctx.stroke(kerbs);
     ctx.setLineDash([]);
@@ -112,7 +155,7 @@ function paintCircuit(ctx,startingSlots=[]) {
 
   // Trace the two verges where they cross the river. Railings stay parallel
   // to traffic, and the road surface continues uninterrupted over the water.
-  for (const side of [-1,1]) {
+  for (const side of basalt?[]:[-1,1]) {
     let run = [];
     function rail() {
       if (run.length < 2) { run=[]; return; }
@@ -178,6 +221,6 @@ function carView(car,decay,steeringBlend){
   const target=Number.isFinite(car.steeringAngle)?car.steeringAngle:0;
   const steering=car.viewSteeringAngle??0;
   car.viewSteeringAngle=steering+(target-steering)*steeringBlend;
-  return {x:car.x+dx,y:car.y+dy,a:car.a+angle,paint:car.paint,name:car.name,lane:car.lane,
-    retiredAt:car.retiredAt,carModel:car.carModel,steeringAngle:car.viewSteeringAngle};
+  return {x:car.x+dx,y:car.y+dy,a:car.a+angle,paint:car.paint,name:car.name,lane:car.lane,progress:car.progress,
+    retiredAt:car.retiredAt,carModel:car.carModel,steeringAngle:car.viewSteeringAngle,recoveryUntil:car.recoveryUntil};
 }

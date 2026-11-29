@@ -1,6 +1,9 @@
 // World-space handling profile. Future cars can override these three values.
-const roadCar={acceleration:135,topSpeed:410,turn:1};
-const kilometersPerHour=.5;
+const roadCar={acceleration:189,topSpeed:574,turn:1};
+// Keep the existing steering and grip curve tied to actual road speed.
+const fullUndersteerSpeed=410;
+// World distance has a fixed scale, so future vehicle top speeds convert too.
+const kilometersPerHour=205/574;
 
 function angleBetween(target,current){
   const delta=target-current;
@@ -11,7 +14,7 @@ function driveCar(car,{throttle,steer,drift},dt){
   const {topSpeed,acceleration,turn}=car.spec;
   const grass=Math.max(0,Math.min(1,(Math.abs(car.lane)-TRACK.halfWidth+2)/13));
   const speed=Math.hypot(car.vx,car.vy);
-  const ratio=Math.min(1,speed/topSpeed);
+  const ratio=Math.min(1,speed/fullUndersteerSpeed);
   const forwardBefore=car.vx*Math.cos(car.a)+car.vy*Math.sin(car.a);
   const sliding=drift && grass<.5;
   const turnRate=(sliding?2.58:1.94-1.12*ratio)*turn*(1-.26*grass);
@@ -35,7 +38,7 @@ function driveCar(car,{throttle,steer,drift},dt){
   // Grass adds smooth, continuous rolling resistance without changing the
   // car's power or handling on asphalt. The exponential decay keeps the
   // slowdown frame-rate independent and still lets the car remain steerable.
-  const drag=(throttle===0?.46:.085)+grass*4.2;
+  const drag=(throttle===0?.46:.085)+grass*2.1;
   forward*=Math.exp(-drag*dt);
   sideways*=Math.exp(-dt*grass*2.1);
   const cornerLoad=Math.min(1,Math.abs(steer)*ratio);
@@ -110,6 +113,10 @@ function resolveRailContacts(car,oldX,oldY,barriers,wallRadius=0){
   const shape=OverdriveCars.sizeForModel(car.carModel);
   const radius=shape.halfWidth+wallRadius;
   const segments=barriers.nearby(oldX,oldY,car.x,car.y,shape.halfLength+wallRadius+2);
+  if(crossing && barriers===runoffBarriers){
+    const level=crossing.layer(car.progress);
+    if(level)for(const segment of segments)if(segment.level===-level)segments.delete(segment);
+  }
   if(!segments.size) return;
   const fx=Math.cos(car.a),fy=Math.sin(car.a);
   const bumpers=shape.bumpers;
@@ -175,9 +182,35 @@ function resolveRaceEnvironment(car,oldX,oldY){
   keepInsideMap(car);
   keepOutsideRails(car,oldX,oldY);
   keepOutsideScenery(car,oldX,oldY);
+  resolveRailContacts(car,oldX,oldY,waterBarriers());
   // Keep the last constraint on the hidden boundary even if contact with
   // a trunk, the river, or another car displaced the vehicle this step.
   resolveRailContacts(car,oldX,oldY,runoffBarriers);
+}
+
+// Build both banks once from the same functions used to draw the water.
+// Where asphalt crosses the stream it forms a bridge, so the banks stop
+// before reaching the road and resume on the other side.
+let cachedWaterBarriers;
+function waterBarriers(){
+  if(cachedWaterBarriers)return cachedWaterBarriers;
+  if(basalt){const {north,south}=coastGeology();return cachedWaterBarriers=makeTrackBarriers([north,south]);}
+  const paths=[];
+  for(const side of [-1,1]){
+    let path=[];
+    for(let x=0;x<=W+4;x+=4){
+      const px=Math.min(x,W),y=streamY(px)+side*streamHalf(px);
+      if(Math.abs(TRACK.offsetAt(px,y))>TRACK.halfWidth+25){
+        path.push([px,y]);
+      }else{
+        if(path.length>1)paths.push(path);
+        path=[];
+      }
+    }
+    if(path.length>1)paths.push(path);
+  }
+  cachedWaterBarriers=makeTrackBarriers(paths);
+  return cachedWaterBarriers;
 }
 
 // Resolve scenery contacts at ground level, preserving tangential motion.
@@ -206,20 +239,6 @@ function keepOutsideScenery(car,oldX,oldY){
       car.x+=nx*(reach-d); car.y+=ny*(reach-d);
       impact(nx,ny);
     }
-  }
-  // The asphalt is a bridge where it crosses the water.
-  if(Math.abs(TRACK.offsetAt(car.x,car.y))<=TRACK.halfWidth+12) return;
-  const side=Math.sign(oldY-streamY(oldX)) || 1;
-  const slope=(streamY(car.x+1)-streamY(car.x-1))/2;
-  const widthSlope=(streamHalf(car.x+1)-streamHalf(car.x-1))/2;
-  const gradient=slope+side*widthSlope;
-  const norm=Math.hypot(gradient,1);
-  const nx=-side*gradient/norm,ny=side/norm;
-  const clearance=(side*(car.y-streamY(car.x))-streamHalf(car.x))/norm;
-  const extent=radius+shape.bumpers[2]*Math.abs(Math.cos(car.a)*nx+Math.sin(car.a)*ny);
-  if(clearance<extent && clearance> -extent-20){
-    car.x+=nx*(extent-clearance); car.y+=ny*(extent-clearance);
-    impact(nx,ny);
   }
 }
 
@@ -272,19 +291,25 @@ function rearBumperContact(follower,leader,axes,followingAxes,along,lateral){
   }
   separateCar(follower,-forward.x*(clearance+.1),-forward.y*(clearance+.1));
   const closing=followerSpeed-leaderSpeed;
-  if(closing < -1) return true;
-  const frontLoss=Math.min(.065,.006+Math.max(0,closing)*.0003);
+  if(closing<=0) return true;
+  // Dissipate relative speed, not a fixed percentage on every simulation tick.
+  // A grazing bumper can peel away before the two speeds fully equalize.
+  const frontLoss=Math.min(.022,closing*.000085);
   leader.vx*=1-frontLoss;
   leader.vy*=1-frontLoss;
-  const separation=Math.min(32,5+.14*Math.max(0,closing)+.025*followerSpeed);
-  const target=Math.max(0,leaderSpeed*(1-frontLoss)-separation);
-  const scale=Math.min(1-frontLoss*2,target/Math.max(1,followerSpeed));
+  const nudge=Math.min(23,Math.max(0,closing-65)*.13)*Math.max(0,1-leaderSpeed/65);
+  leader.vx+=forward.x*nudge;
+  leader.vy+=forward.y*nudge;
+  const scrape=Math.min(1,Math.abs(lateral)/(axes[1].half+followingAxes[1].half));
+  const loss=closing*(.48-.23*scrape);
+  const scale=Math.max(0,1-loss/Math.max(1,followerSpeed));
   follower.vx*=scale;
   follower.vy*=scale;
   return true;
 }
 
 function carContact(a,b){
+  if(crossing && crossing.layer(a.progress)*crossing.layer(b.progress)===-1)return;
   if(Number.isFinite(a.finishedAt) || Number.isFinite(b.finishedAt)) return;
   const dx=b.x-a.x,dy=b.y-a.y;
   const reach=OverdriveCars.sizeForModel(a.carModel).radius+OverdriveCars.sizeForModel(b.carModel).radius;
@@ -321,7 +346,7 @@ function carContact(a,b){
   // Match normal speeds without a rebound. Tangential travel continues
   // along the other car and each driver's steering still controls yaw.
   const impulse=closing*.5;
-  const loss=Math.min(.16,closing*.00055);
+  const loss=Math.min(.052,closing*.00018);
   slideAlongCar(a,-nx*impulse,-ny*impulse,loss);
   slideAlongCar(b,nx*impulse,ny*impulse,loss);
 }
