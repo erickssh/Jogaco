@@ -198,7 +198,7 @@ export function Racer({ invite, standalone, initialCircuit }: { invite: string; 
       if (data.type === "start-failed") startFailed(data.payload?.id);
       if (data.type === "menu" && !room) {
         setSoloRace(false);
-        setScreen(data.payload?.screen === "quick" ? "quick" : "main");
+        setScreen(data.payload?.screen === "quick" ? "quickSettings" : "main");
       }
       if (data.type === "fullscreen") void toggleFullscreen();
       if (data.type === "snapshot" && room?.me.host && data.payload.match.id === race.current?.id) {
@@ -572,9 +572,15 @@ export function Racer({ invite, standalone, initialCircuit }: { invite: string; 
   const showMenu = canNavigate && !raceVisible && !showLobby;
 
   const menuControls = { preferences, update, expanded, toggleFullscreen };
-  return <div className={standalone ? styles.standalone : undefined}><div ref={shell} lang={preferences.language} style={{"--fullscreen-scale":scale} as React.CSSProperties} className={styles.shell + (expanded ? " " + styles.fullscreen : "")}>
+  return <div className={standalone ? styles.standalone : undefined}><div ref={shell} lang={preferences.language}
+      style={{"--fullscreen-scale":scale} as React.CSSProperties} className={styles.shell + (expanded ? " " + styles.fullscreen : "")}
+      onCopy={event=>event.preventDefault()} onCut={event=>event.preventDefault()} onDragStart={event=>event.preventDefault()}
+      onKeyDown={event=>{
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="a") event.preventDefault();
+      }}
+      onContextMenu={event=>{if (event.target instanceof HTMLImageElement) event.preventDefault();}}>
     <iframe ref={iframe} className={styles.game} title={t(circuit.nameKey)}
-      src={`/volta-rapida/index.html?menu=1&circuit=${circuit.id}&v=102`} allow="autoplay; fullscreen"
+      src={`/volta-rapida/index.html?menu=1&circuit=${circuit.id}&v=103`} allow="autoplay; fullscreen"
       data-visible={raceVisible} inert={!raceVisible} />
     <div hidden={!showMenu}>
       <Menu circuitId={circuit.id} circuitReady={bootReady} selectCircuit={selectCircuit} screen={screen} shown={showMenu} navigate={navigate} invite={invite} onlineAvailable={onlineEnabled}

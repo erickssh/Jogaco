@@ -2,7 +2,7 @@ export type Language = "pt-BR" | "en" | "es" | "fr" | "de";
 export type MessageKey =
   | "main"
   | "single"
-  | "quick"
+  | "quick" | "chooseCircuit" | "quickSettings"
   | "circuit" | "loadingCircuit"
   | "chooseCar"
   | "career"

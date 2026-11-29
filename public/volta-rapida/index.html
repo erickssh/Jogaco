@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Overdrive</title>
 <style>
+html{-webkit-user-select:none;user-select:none}
 @font-face{font-family:"Barlow Condensed";font-weight:600;src:url("./fonts/barlow-condensed-600.woff2") format("woff2");font-display:swap}
 @font-face{font-family:"Barlow Condensed";font-weight:700;src:url("./fonts/barlow-condensed-700.woff2") format("woff2");font-display:swap}
 @font-face{font-family:"Barlow Condensed";font-weight:800;src:url("./fonts/barlow-condensed-800.woff2") format("woff2");font-display:swap}
@@ -228,7 +229,7 @@ button:focus-visible{outline:2px solid var(--rust);outline-offset:3px}
     </dialog>
   </main>
 </div>
-<script src="./i18n.js?v=86"></script>
+<script src="./i18n.js?v=87"></script>
 <script src="./course-settings.js?v=3"></script>
 <script src="./car-models.js?v=79"></script>
 <script src="./basalt-course.js?v=1"></script>
@@ -703,7 +704,9 @@ function frame(realTime){
     }
   }
 }
+for(const event of ['copy','cut','selectstart','dragstart']) document.addEventListener(event,e=>e.preventDefault());
 addEventListener('keydown',event=>{
+  if((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='a') event.preventDefault();
   if(!ready || (!soloActive && !onlineRace.active()) || !setup.hidden || event.ctrlKey || event.metaKey || event.altKey) return;
   const key=event.key.toLowerCase();
   if(key==='escape'){

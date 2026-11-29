@@ -13,7 +13,7 @@ import styles from "./racer.module.css";
 
 export const difficulties = ["facil", "medio", "dificil"] as const;
 export type Difficulty = typeof difficulties[number];
-export type MenuScreen = "main" | "single" | "quick" | "career" | "online" | "create" | "join" | "settings" | "language";
+export type MenuScreen = "main" | "single" | "quick" | "chooseCar" | "quickSettings" | "career" | "online" | "create" | "join" | "settings" | "language";
 
 type Props = {
   screen: MenuScreen;
@@ -42,6 +42,8 @@ const panels = {
   main: {},
   single: { back:"main" },
   quick: { back:"single" },
+  chooseCar: { back:"quick" },
+  quickSettings: { back:"chooseCar" },
   career: { back:"single" },
   online: { back:"main" },
   create: { back:"online" },
@@ -97,6 +99,8 @@ export function Menu({
   const available=calendar.filter(stage=>stage.circuit).length;
   const joinAccess=accessForCode(cleanCode(code));
   const panel=panels[screen];
+  const heading=t(screen==="quick" ? "chooseCircuit" : screen);
+  const quickRace=screen==="quick" || screen==="chooseCar" || screen==="quickSettings";
   const canJoinPublic=rooms.some(room=>room.code===selectedRoom && !room.racing && room.seats<playerLimit);
   const trackPicker=<CircuitPicker title={t("circuit")} language={preferences.language} value={circuitId}
     disabled={parkedRace || pending || starting} onChange={selectCircuit}/>;
@@ -106,7 +110,7 @@ export function Menu({
 
   useLayoutEffect(() => {
     const area=layout.current, content=title.current;
-    if (!area || !content || !shown || (screen!=="quick" && screen!=="create")) return;
+    if (!area || !content || !shown || (!quickRace && screen!=="create")) return;
     const fit=()=>{
       const padding=getComputedStyle(area);
       const available=area.clientHeight-parseFloat(padding.paddingTop)-parseFloat(padding.paddingBottom);
@@ -124,20 +128,20 @@ export function Menu({
       document.fonts.removeEventListener("loadingdone",fit);
       delete area.dataset.density;
     };
-  }, [screen,shown,preferences.language,controls.expanded,access,notice,onlineAvailable,circuitId]);
+  }, [screen,quickRace,shown,preferences.language,controls.expanded,access,notice,onlineAvailable,circuitId]);
 
   function back(dest: MenuScreen) {
     setPassword("");
     navigate(dest);
   }
 
-  return <div className={styles.menuShell} lang={preferences.language} data-screen={screen}>
+  return <div className={styles.menuShell} lang={preferences.language} data-screen={screen} data-quick={quickRace}>
     <MenuHeader {...controls}/>
     <div className={styles.menuLayout} ref={layout}>
-      <section key={screen} className={styles.menuPanel} data-main={screen==="main"} aria-label={t(screen)}
+      <section key={screen} className={styles.menuPanel} data-main={screen==="main"} aria-label={heading}
         tabIndex={-1} ref={title}>
         {"back" in panel && <button className={styles.back} type="button" onClick={()=>back(panel.back)}>‹ {t("back")}</button>}
-        {screen!=="main" && <h2>{t(screen)}</h2>}
+        {screen!=="main" && <h2>{heading}</h2>}
         {screen==="main" && <nav className={styles.mainMenu} aria-label={t("modes")}>
           {(["single","online","settings","language"] as const).map(option=>
             <Choice key={option} title={t(option==="online" && parkedRace ? "returnRace" : option)} onClick={()=>navigate(option)}/>)}
@@ -148,24 +152,22 @@ export function Menu({
           <Choice title={t("quick")} onClick={()=>navigate("quick")}>{t("quickHint")}</Choice>
           <Choice title={t("career")} onClick={()=>navigate("career")}>{t("careerHint")}</Choice>
         </div>}
-        {screen==="quick" && <form className={styles.menuStack} onSubmit={event=>{event.preventDefault();onRace(difficulty,bots,carModel);}}>
-          <p className={styles.detail}>{t("laps",{count:findCircuit(circuitId).laps})}</p>
-          <div className={styles.quickLayout}>
-            <div className={styles.menuStack}>
-              {trackPicker}
-              <label className={styles.field}>{t("botCount")}<select aria-label={t("botCount")} value={bots} onChange={event=>setBots(Number(event.target.value))}>
-                {Array.from({length:8},(_,count)=><option value={count} key={count}>{count===0?t("clearTrack"):count===1?t("oneBot"):t("manyBots",{n:count})}</option>)}
-              </select></label>
-              <fieldset className={styles.fieldset} disabled={bots===0}>
-                <legend>{t("botDifficulty")}</legend>
-                <div className={styles.segments}>{difficulties.map(level=><label key={level}>
-                  <input type="radio" name="quick-difficulty" value={level} checked={difficulty===level} onChange={()=>setDifficulty(level)}/>
-                  <span>{t(level)}</span>
-                </label>)}</div>
-              </fieldset>
-            </div>
-            {picker}
-          </div>
+        {screen==="quick" && <CircuitPicker advance title={heading} language={preferences.language} value={circuitId}
+          disabled={parkedRace || pending || starting} onChange={id=>{selectCircuit(id);navigate("chooseCar");}}/>}
+        {screen==="chooseCar" && <CarPicker advance title={heading} value={carModel}
+          onChange={id=>{setCarModel(id);navigate("quickSettings");}}/>}
+        {screen==="quickSettings" && <form className={styles.menuStack} onSubmit={event=>{event.preventDefault();onRace(difficulty,bots,carModel);}}>
+          <p className={styles.detail}>{t(findCircuit(circuitId).nameKey)} · {t("laps",{count:findCircuit(circuitId).laps})}</p>
+          <label className={styles.field}>{t("botCount")}<select aria-label={t("botCount")} value={bots} onChange={event=>setBots(Number(event.target.value))}>
+            {Array.from({length:8},(_,count)=><option value={count} key={count}>{count===0?t("clearTrack"):count===1?t("oneBot"):t("manyBots",{n:count})}</option>)}
+          </select></label>
+          <fieldset className={styles.fieldset} disabled={bots===0}>
+            <legend>{t("botDifficulty")}</legend>
+            <div className={styles.segments}>{difficulties.map(level=><label key={level}>
+              <input type="radio" name="quick-difficulty" value={level} checked={difficulty===level} onChange={()=>setDifficulty(level)}/>
+              <span>{t(level)}</span>
+            </label>)}</div>
+          </fieldset>
           <button className={styles.primary} type="submit" disabled={starting || !circuitReady || !carModel}>
             {starting?t("preparing"):!circuitReady?t("loadingCircuit"):t("goToTrack")}
           </button>
