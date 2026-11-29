@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { championshipCalendar, pointsByPlace, seasonLengths } from "./championship";
 import { accessForCode, cleanCode, playerLimit, type Access, type PublicRoom } from "./rooms";
 import { LanguageSelect, Settings } from "./Settings";
@@ -81,6 +81,7 @@ export function Menu({
   screen,shown,circuitId,circuitReady,selectCircuit,navigate,invite,onlineAvailable,rooms,directoryStatus,pending,starting,parkedRace,notice,onRace,onRoom,...controls
 }:Props) {
   const title=useRef<HTMLElement>(null);
+  const layout=useRef<HTMLDivElement>(null);
   const {preferences,update}=controls;
   const t=(key:MessageKey, values?: Record<string, number>)=>text(preferences.language,key,values);
   const [difficulty,setDifficulty]=useState<Difficulty>("medio");
@@ -103,6 +104,24 @@ export function Menu({
 
   useEffect(() => { if (shown) title.current?.focus({preventScroll:true}); }, [screen,shown]);
 
+  useLayoutEffect(() => {
+    const area=layout.current, content=title.current;
+    if (!area || !content || screen!=="quick" || !shown) return;
+    const fit=()=>{
+      content.style.zoom="1";
+      const available=area.getBoundingClientRect();
+      const natural=content.getBoundingClientRect();
+      const verticalPadding=parseFloat(getComputedStyle(area).paddingTop)+parseFloat(getComputedStyle(area).paddingBottom);
+      const parentScale=available.width/area.offsetWidth;
+      const height=Math.max(1,available.height-verticalPadding*parentScale);
+      content.style.zoom=String(Math.min(1,height/natural.height));
+    };
+    fit();
+    const observer=new ResizeObserver(fit);
+    observer.observe(area);
+    return ()=>{observer.disconnect();content.style.zoom="";};
+  }, [screen,shown,preferences.language,controls.expanded]);
+
   function back(dest: MenuScreen) {
     setPassword("");
     navigate(dest);
@@ -110,7 +129,7 @@ export function Menu({
 
   return <div className={styles.menuShell} lang={preferences.language} data-screen={screen}>
     <MenuHeader {...controls}/>
-    <div className={styles.menuLayout}>
+    <div className={styles.menuLayout} ref={layout}>
       <section key={screen} className={styles.menuPanel} data-main={screen==="main"} aria-label={t(screen)}
         tabIndex={-1} ref={title}>
         {"back" in panel && <button className={styles.back} type="button" onClick={()=>back(panel.back)}>‹ {t("back")}</button>}
