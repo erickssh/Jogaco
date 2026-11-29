@@ -109,7 +109,7 @@ const serpentina=typeof location!=='undefined' && /(?:^|[?&])circuit=serpentina(
 const basalt=typeof location!=='undefined' && /(?:^|[?&])circuit=basalto(?:&|$)/.test(location.search);
 const grandPrix=typeof location!=='undefined' && /(?:^|[?&])circuit=contraponto(?:&|$)/.test(location.search);
 const woods=!serpentina && !basalt && !grandPrix;
-const circuitName=grandPrix?'Contraponto':basalt?'Costa de Basalto':serpentina?'Serpentina':'Whispering Woods';
+const circuitName=grandPrix?'Counterpoint':basalt?'Basalt Coast':serpentina?'Serpentine':'Whispering Woods';
 const W=grandPrix?Math.ceil(gpX(449)+340):basalt?6000:serpentina?5640:3100, H=grandPrix?Math.ceil(gpY(216)+400):basalt?3672:serpentina?3680:3050;
 const canyonScale=6.4;
 // The vertices and tangent radii of the approved Serpentina drawing (option 03).

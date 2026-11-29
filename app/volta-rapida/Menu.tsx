@@ -106,21 +106,25 @@ export function Menu({
 
   useLayoutEffect(() => {
     const area=layout.current, content=title.current;
-    if (!area || !content || screen!=="quick" || !shown) return;
+    if (!area || !content || !shown || (screen!=="quick" && screen!=="create")) return;
     const fit=()=>{
-      content.style.zoom="1";
-      const available=area.getBoundingClientRect();
-      const natural=content.getBoundingClientRect();
-      const verticalPadding=parseFloat(getComputedStyle(area).paddingTop)+parseFloat(getComputedStyle(area).paddingBottom);
-      const parentScale=available.width/area.offsetWidth;
-      const height=Math.max(1,available.height-verticalPadding*parentScale);
-      content.style.zoom=String(Math.min(1,height/natural.height));
+      const padding=getComputedStyle(area);
+      const available=area.clientHeight-parseFloat(padding.paddingTop)-parseFloat(padding.paddingBottom);
+      for(const density of ["normal","compact","short"]){
+        area.dataset.density=density;
+        if(content.offsetHeight<=available) break;
+      }
     };
     fit();
     const observer=new ResizeObserver(fit);
     observer.observe(area);
-    return ()=>{observer.disconnect();content.style.zoom="";};
-  }, [screen,shown,preferences.language,controls.expanded]);
+    document.fonts.addEventListener("loadingdone",fit);
+    return ()=>{
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone",fit);
+      delete area.dataset.density;
+    };
+  }, [screen,shown,preferences.language,controls.expanded,access,notice,onlineAvailable,circuitId]);
 
   function back(dest: MenuScreen) {
     setPassword("");

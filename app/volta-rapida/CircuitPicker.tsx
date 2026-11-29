@@ -4,7 +4,7 @@ import { playableCircuits, type Circuit } from "./circuits";
 import styles from "./racer.module.css";
 
 export function CircuitPreview({ circuit }: { circuit: Circuit }) {
-  return <img className={styles.circuitPreview} src={circuit.preview.image} style={{backgroundColor:circuit.preview.background}} alt="" width={540} height={204} decoding="async"/>;
+  return <img className={styles.circuitPreview} src={circuit.preview.image} alt="" width={540} height={204} decoding="async"/>;
 }
 
 export function CircuitPicker({ title, language, value, disabled, onChange }: {

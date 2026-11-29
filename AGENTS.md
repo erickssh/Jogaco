@@ -20,4 +20,6 @@ Use uma câmera paralela fixa para o cenário de todos os circuitos. Com a luz n
 
 ## Overdrive: idiomas
 
+Os nomes próprios de todos os circuitos aparecem em inglês nos cinco idiomas, inclusive na seleção, nas salas online e durante a corrida.
+
 Toda nova funcionalidade e todo texto visível ao jogador devem oferecer suporte, desde a implementação inicial, a português brasileiro, inglês, espanhol, francês e alemão. Use o catálogo compartilhado `public/volta-rapida/i18n.js` e declare as novas chaves em `i18n.d.ts`. Mantenha as traduções centralizadas e reutilizáveis, incluindo mensagens dinâmicas, acessibilidade, corrida e multiplayer. A escolha de idioma é individual, deve ser persistida e aplicada imediatamente. Verifique textos longos no modo incorporado e em tela cheia.

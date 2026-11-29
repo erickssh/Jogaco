@@ -5,13 +5,13 @@ export type Circuit = {
   nameKey: "woodsName" | "serpentName" | "basaltName" | "counterpointName";
   laps: number;
   available: boolean;
-  preview: { image: string; background: string };
+  preview: { image: string };
   music?: { file: string; gain: number };
 };
 export const forestCircuit: Circuit = {
   id: "bosque",
   ...bosque,
-  preview: { image: "/volta-rapida/circuit-previews/bosque.webp", background: "#1d4238" },
+  preview: { image: "/volta-rapida/circuit-previews/bosque.webp" },
   available: true,
   music: { file: "bosque-theme.wav", gain: .52 },
 };
@@ -19,17 +19,17 @@ export const serpentCircuit: Circuit = {
   id: "serpentina",
   ...serpentina,
   available: true,
-  preview: { image: "/volta-rapida/circuit-previews/serpentina.webp", background: "#814b34" },
+  preview: { image: "/volta-rapida/circuit-previews/serpentina.webp" },
   music: { file: "serpentina-theme.wav", gain: .50 },
 };
 const basaltCircuit: Circuit = {
   id: "basalto", ...basalto, available: true,
-  preview: { image: "/volta-rapida/circuit-previews/basalto.webp", background: "#2a5057" },
+  preview: { image: "/volta-rapida/circuit-previews/basalto.webp" },
   music: { file: "basalt-coast.wav", gain: .51 },
 };
 const grandPrixCircuit: Circuit = {
   id: "contraponto", ...contraponto, available: true,
-  preview: { image: "/volta-rapida/circuit-previews/contraponto.webp", background: "#244749" },
+  preview: { image: "/volta-rapida/circuit-previews/contraponto.webp" },
   music: { file: "contraponto-theme.wav", gain: .49 },
 };
 export const circuits: readonly Circuit[] = [forestCircuit, serpentCircuit, basaltCircuit, grandPrixCircuit];
